@@ -93,6 +93,8 @@ test('sub-200 garrison can dispatch a named officer without deducting soldiers',
   assert.equal(scene.marchTroops,0)
   scene.composeFocus=1
   scene.updateMarchCompose('RIGHT')
+  assert.equal(scene.marchTroops,99)
+  scene.updateMarchCompose('LEFT')
   assert.equal(scene.marchTroops,0)
   const start=cityWorldPoint(store.mapProfile.cityById.xuchang)
   const army=queueMarch(store,{from:'xuchang',route:[start,{x:start.x+8,y:start.y}],

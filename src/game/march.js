@@ -20,12 +20,16 @@ export function dailyFoodFor(troops, officerCount = 1) {
 // Protect the player-owned city ledger before any mutable march state is created.
 // The existing 100-soldier garrison rule is a runtime constraint, not a claim
 // about an unverified Chinese-ROM recruitment or casualty formula.
-export function validateMarchAllocation(source,{troops,food,gold}){
+export function validateMarchAllocation(source,{troops,food,gold},{namedRoster=false}={}){
   const wholeNonNegative=(value)=>Number.isSafeInteger(value)&&value>=0
   if(!source||!wholeNonNegative(source.troops)||!wholeNonNegative(source.food)||!wholeNonNegative(source.gold)){
     throw new Error('出發城的兵力、兵糧或軍資金資料無效。')
   }
-  if(!wholeNonNegative(troops)||(troops!==0&&(troops<100||troops>source.troops-100))){
+  // A reported original-game ten-soldier sortie disproves a universal
+  // hundred-soldier minimum. Only the known named-roster path may use
+  // smaller allocations; the retained garrison and anonymous legacy guard
+  // are engineering constraints, not calibrated original limits.
+  if(!wholeNonNegative(troops)||(troops!==0&&((!namedRoster&&troops<100)||troops>source.troops-100))){
     throw new Error('出陣兵力不足：至少須留下100兵守城。')
   }
   if(!wholeNonNegative(food)||food>source.food){
@@ -219,7 +223,7 @@ export function queueMarch(store, {
   }
   const start = cityWorldPoint(city)
   const normalized = validatedRoute(route,start)
-  const allocation = validateMarchAllocation(source,{troops,food,gold})
+  const allocation = validateMarchAllocation(source,{troops,food,gold},{namedRoster:names.length>0&&roster.rows.length>0})
   const nTroops=allocation.troops
   const nFood=allocation.food
   const nGold=allocation.gold

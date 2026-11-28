@@ -11,6 +11,7 @@ import { StrategyScene as MarchStrategyScene } from './strategy-march.js'
 
 const ROUTE_STEP = MARCH_RUNTIME_PROJECTION.routeStepWorld
 const GOLD_STEPS = [1, 10, 100, 1000]
+const TROOP_STEPS = [100, 10, 1]
 
 export class StrategyScene extends MarchStrategyScene {
   constructor(app) {
@@ -86,6 +87,7 @@ export class StrategyScene extends MarchStrategyScene {
     }
     super.beginMarchCompose(cityId)
     this.marchGoldStep = 1
+    this.marchTroopStep = 100
     const available = this.availableOfficerNames()
     this.officerCursor = 0
     this.selectedOfficerNames = available.length ? [available[0]] : []
@@ -122,7 +124,12 @@ export class StrategyScene extends MarchStrategyScene {
       const delta = b === 'RIGHT' ? 1 : -1
       const count = this.officerCount()
       if (this.composeFocus === 1) {
-        this.marchTroops = Math.max(0, Math.min(Math.floor((city.troops - 100)/100)*100, this.marchTroops + delta * 100))
+        if (!Number.isSafeInteger(city.troops) || city.troops < 0) {
+          this.app.audio.alert()
+          return
+        }
+        const step = this.marchTroopStep ?? 100
+        this.marchTroops = Math.max(0, Math.min(city.troops - 100, this.marchTroops + delta * step))
         const maxDays = maxFoodDaysForStock(this.marchTroops, count, city.food)
         this.marchFoodDays = Math.min(this.marchFoodDays, maxDays)
       }
@@ -140,6 +147,12 @@ export class StrategyScene extends MarchStrategyScene {
       }
       this.marchFood = foodForDays(this.marchTroops, count, this.marchFoodDays)
       this.app.audio.move()
+    }
+    if ((b === 'A' || b === 'C') && this.composeFocus === 1) {
+      const index = TROOP_STEPS.indexOf(this.marchTroopStep ?? 100)
+      this.marchTroopStep = TROOP_STEPS[(index + 1) % TROOP_STEPS.length]
+      this.app.audio.move()
+      return
     }
     if ((b === 'A' || b === 'C') && this.composeFocus === 2) {
       const index = GOLD_STEPS.indexOf(this.marchGoldStep ?? 1)
@@ -306,7 +319,7 @@ export class StrategyScene extends MarchStrategyScene {
     r.text(`${city?.name ?? ''} 出陣`, 160, 36, 11, '#efd27d', 'center', 'top', SERIF, '700')
     const rows = [
       { label:'武將', value:`${count}人` },
-      { label:'兵力', value:this.marchTroops },
+      { label:'兵力', value:this.composeFocus===1?`${this.marchTroops}（±${this.marchTroopStep??100}）`:this.marchTroops },
       { label:'軍資金', value:this.composeFocus===2?`${this.marchGold}（±${this.marchGoldStep??1}）`:this.marchGold },
       { label:'兵糧日數', value:`${this.marchFoodDays}日` },
       { label:'路線', value:'指定' },
@@ -319,7 +332,7 @@ export class StrategyScene extends MarchStrategyScene {
       r.text(label, 91, y, 8, color)
       r.text(value, 234, y, 8, focused ? COLORS.cyan : '#eee0bd', 'right')
     })
-    r.text(this.composeFocus===2?'←→ 金額　A/C 切換步進':officerLabel, 160, 149, 6, '#b8aa8c', 'center')
+    r.text(this.composeFocus===1?'←→ 兵力　A/C 切換步進':this.composeFocus===2?'←→ 金額　A/C 切換步進':officerLabel, 160, 149, 6, '#b8aa8c', 'center')
     r.text(`1日 ${daily}米 × ${this.marchFoodDays}日 = ${food}米`, 160, 162, 6, '#a99d82', 'center')
   }
 

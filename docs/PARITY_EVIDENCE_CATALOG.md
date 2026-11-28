@@ -293,3 +293,6 @@ These are externally hosted reference frames, not production assets or canonical
 
 ### March funds input evidence
 - HK manual pp.24–25 indexed text and figure description: departure funds and provisions are specified before route confirmation; army menu displays funds, provisions and officer count. Japanese play log https://saitamat.blog.fc2.com/blog-entry-378.html (2023-05-27) reports fine-grained departure amounts rather than transport's fixed cargo. No exact numeric input limits or digit controls are verified.
+
+### Small sortie lead (Tier C)
+- https://www.sohu.com/a/338382887_120303910 (2019-09-03) describes a named ten-soldier sortie in a special training setup. The Baidu answer https://zhidao.baidu.com/question/589166069091354725.html reproduces the same account and is not independent. This supports relaxing the engineering minimum for known officers, not exact original capacity, steps, garrison or battle effects. HK manual pp.30–31 indexed figure text shows a 171-soldier tactical count; original departure controls remain unmeasured.

@@ -93,6 +93,9 @@ clean-room implementation rather than restoring archived prototypes.
   the provisional 100-soldier garrison; never show an over-budget draft.
   Officer-only dispatch may allocate zero soldiers with a known named officer;
   positive allocations retain the existing engineering garrison constraint.
+  Known named-roster sorties may allocate sub-100 integer troop counts;
+  anonymous legacy commands retain the 100-soldier minimum. The fine input
+  steps are an engineering projection of the reported ten-soldier sortie.
 
 
 ## 2026-10-09 battle-day and persistence closure

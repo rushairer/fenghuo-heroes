@@ -339,3 +339,10 @@ The repository does not distribute ROM dumps or extracted Sega artwork/audio. Wh
 
 - Japanese MD play log (2023-05-27, https://saitamat.blog.fc2.com/blog-entry-378.html) distinguishes precise departure funds from fixed 10,000-unit transport cargo. The HK manual pp.24–25 also documents choosing funds and provisions before routing. Production composition now permits every integer gold amount within the current city treasury, with default one-unit changes and optional 10/100/1000 step shortcuts. The step shortcuts are engineering UI, not verified original controls. The existing queue transaction still owns the actual debit.
 - The active army menu projects the selected army's actual funds, provisions and officer count (HK manual pp.24–25 indexed figure description), retaining troop count as an engineering readout and showing unknown balances as unknown. No cargo transfer, combat, or resource formula is inferred. Exact original labels, layout, numeric input and limits remain open.
+
+
+### Small named-officer sorties and precise troop allocation
+
+A Chinese player guide (2019-09-03, https://www.sohu.com/a/338382887_120303910) describes a ten-soldier sortie in its training exploit walkthrough; https://zhidao.baidu.com/question/589166069091354725.html repeats the same report, not independent confirmation. This is workflow evidence against a universal hundred-soldier dispatch minimum, not a calibrated allocation limit. The HK manual pp.24–25 confirms the daily ration formula, while pp.30–31 indexed figure text illustrates a non-round tactical soldier count (171); tactical counts do not establish departure controls. No page image was accessible (HTTP 403).
+
+Production named-roster composition now supports integer allocations including ten soldiers, with 100/10/1 engineering input steps. The existing 100-soldier retained garrison, anonymous legacy minimum, officer membership, resource debit and route transaction remain protected. The default coarse adjustment is retained; the exact original troop allocation UI, per-officer capacity, active/reserve assignment and rounding rules are uncalibrated. No new combat or recruitment effects are inferred.
