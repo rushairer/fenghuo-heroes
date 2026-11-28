@@ -330,3 +330,7 @@ The repository does not distribute ROM dumps or extracted Sega artwork/audio. Wh
 ### Officer-only march
 - [x] Allow a named officer to depart with zero soldiers through the existing persistent march workflow, corroborated by Chinese and Japanese player reports. Preserve the positive-allocation engineering garrison guard and apply existing officer ration accounting; no soldier debit for zero allocation.
 - [ ] Verify original zero-soldier dispatch eligibility, experience, starvation consequences, transport interception and combat in direct Chinese-edition captures.
+
+### Narrow officer-only home return
+- [x] A Chinese-edition recorded-play description (2019-04-10, https://www.youtube.com/watch?v=K2J3b1WObyI) reports an officer-only circular route returning home. The runtime now releases a known named officer from a completed route ending exactly at the still-owned departure city when troops and remaining gold/food are all zero. No city resource, opening roster, experience or health change is inferred; both persistence paths retain rollback. This is a limited engineering projection, not verified original return geometry or full lifecycle.
+- [ ] Capture normal home and other-owned-city arrivals, routes passing through cities, resource delivery, officer reassignment and health/experience. The cited recording describes a special exploit context, not a general return formula.

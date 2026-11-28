@@ -285,3 +285,8 @@ captures. Do not use OCR associations as verified numerical records.
 - Japanese-language corroborating frame: https://p7.itc.cn/images01/20230926/cf58e6846cf546f1a87a5f91c67acff4.jpeg (article https://www.sohu.com/a/723579171_492137, 2023-09-26). Shows the same compact flag/number presentation and upper-right day plaque, with a bottom contact message. Japanese text does not establish Chinese copy or timing.
 
 These are externally hosted reference frames, not production assets or canonical geometry records. No image bytes are copied. The second frame is not a successive frame of the first; no speed, route, contact radius or combat formula can be inferred by comparing them.
+
+### Officer return and transport interception follow-up (Tier B/C)
+- Chinese recorded-play description (2019-04-10): https://www.youtube.com/watch?v=K2J3b1WObyI describes Liu Bei looping back into the departure city without troops in a special suspended-siege setup. No frame inspected; normal return, cargo and experience rules remain open.
+- Japanese play log https://saitamat.blog.fc2.com/blog-entry-378.html describes carried gold/rice becoming the resources of newly occupied empty cities. Chinese chapter 15 of https://www.bilibili.com/video/BV1i4421F7cq/ is an empty-city occupation capture lead, not numeric evidence.
+- https://www.ptt.cc/man/Emulator/DC9F/D25D/D904/D93A/D603/D141/D811/DAF7/M.1114325543.A.D1E.html (2005 discussion) contains conflicting reports about transport overlap vs adjacency. Do not extend the current overlap projection to adjacent interceptions without direct measurements.

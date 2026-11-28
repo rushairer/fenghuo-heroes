@@ -299,3 +299,7 @@ A contemporary 1992 Japanese player report describes removing a commander's sold
 - https://www.sohu.com/a/338382887_120303910
 
 The existing production march composition and queue now accept zero soldiers with a known named officer. Positive allocations still obey the provisional minimum 100 soldiers and 100-soldier retained garrison; a city below 200 can draft zero soldiers without reducing its existing garrison. The existing food formula still charges the officer count and records starvation if provisions run out. No experience, health changes, cargo interception result, original speed or officer-only combat result is inferred. Exact target-edition eligibility and troop reassignment require direct capture.
+
+### Narrow officer-only home return
+- [x] A Chinese-edition recorded-play description (2019-04-10, https://www.youtube.com/watch?v=K2J3b1WObyI) reports an officer-only circular route returning home. The runtime now releases a known named officer from a completed route ending exactly at the still-owned departure city when troops and remaining gold/food are all zero. No city resource, opening roster, experience or health change is inferred; both persistence paths retain rollback. This is a limited engineering projection, not verified original return geometry or full lifecycle.
+- [ ] Capture normal home and other-owned-city arrivals, routes passing through cities, resource delivery, officer reassignment and health/experience. The cited recording describes a special exploit context, not a general return formula.

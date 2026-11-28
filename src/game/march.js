@@ -333,6 +333,27 @@ function assertMarchExecutionReady(army){
   }
 }
 
+// A Chinese-edition recorded-play description reports an officer-only loop
+// returning to its home city. Only close the no-cargo, no-soldier case here.
+// Resource delivery, other-city relocation, health and experience remain
+// uncalibrated. Exact endpoint matching is an engineering projection.
+function canReturnOfficerOnlyArmy(store,army){
+  if(army.troops!==0||army.food!==0||army.gold!==0)return false
+  const city=store.mapProfile?.cityById?.[army.from]
+  const runtime=store.state.cities?.[army.from]
+  if(!city||runtime?.owner!==army.faction)return false
+  const point=cityWorldPoint(city)
+  if(army.x!==point.x||army.y!==point.y)return false
+  const names=army.officerNames
+  if(!Array.isArray(names)||!names.length||names.length!==army.officerCount||
+    new Set(names).size!==names.length)return false
+  const roster=openingOfficerListForCity(store,army.from)
+  const allowed=new Set(roster.rows.map(row=>row.name))
+  if(!names.every(name=>typeof name==='string'&&allowed.has(name)))return false
+  return !readArmies(store).some(other=>other!==army&&other.faction===army.faction&&
+    Array.isArray(other.officerNames)&&other.officerNames.some(name=>names.includes(name)))
+}
+
 export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executionDaysPerEvenMonth) {
   store.assertState()
   if(store.pendingConflict)throw new Error('戰鬥尚未結束，不能移動其他部隊。')
@@ -350,6 +371,7 @@ export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executio
     }))
   }
   for(const army of moving)assertMarchExecutionReady(army)
+  const returned=new Set()
   for (const army of moving) {
     // A restored marching army may already be at the final route node.
     // Normalize its status without recording an elapsed day or clearing
@@ -392,7 +414,13 @@ export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executio
     army.lastTurnStarvingDays = starvingDays
     army.starvingDaysTotal = Math.max(0, Math.floor(army.starvingDaysTotal ?? 0)) + starvingDays
     army.starving = starvingDays > 0
-    if (army.routeIndex >= army.route.length - 1) army.status = 'waiting'
+    if (army.routeIndex >= army.route.length - 1) {
+      army.status = 'waiting'
+      if(canReturnOfficerOnlyArmy(store,army)){
+        army.status='returned'
+        returned.add(army)
+      }
+    }
 
     events.push({
       armyId: army.id,
@@ -404,6 +432,9 @@ export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executio
     })
   }
 
+  // Replace rather than splice the array so both existing transaction wrappers
+  // can restore the original ledger and army object identities on failed save.
+  if(returned.size)store.state.armies=readArmies(store).filter(army=>!returned.has(army))
   return events
 }
 
