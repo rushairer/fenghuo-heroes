@@ -312,3 +312,8 @@ The repository does not distribute ROM dumps or extracted Sega artwork/audio. Wh
 - [x] Restore the HK manual pp.16–17 country-status field sequence and UP/DOWN scrolling in survey and explicit 情報 browsing. C opens the officer list, A remains unused, and B restores the originating view. Opening a new country resets the scroll; returning from its officer list retains it.
 - [x] Project existing runtime balances and known officer count without inventing the missing governor, debt, civilian population or agricultural ratio. The right-side panel and six visible rows are provisional presentation choices, not measured target geometry.
 - [ ] Verify original scroll increment, field layout, values and font metrics against direct Chinese-edition frames. Indexed text confirms the controls, but the page image request remains HTTP 403.
+
+### In-game presentation settings
+- [x] Restore the basic command menu A entry (HK manual pp.6–7,20–21) to animation/display-speed settings; C commits, B cancels, and category selection is preserved.
+- [x] Persist both values atomically, with provisional strategic message reveal speed. Animation configuration is stored, not yet connected to original command cutscenes.
+- [ ] Measure original layout, input, cadence and cutscene behavior against direct target frames.

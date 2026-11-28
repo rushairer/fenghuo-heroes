@@ -222,3 +222,7 @@ existing scaffold values are not original-game evidence. The six-row
 window and right-side placement are provisional pending direct frame
 measurement. The command-entry city status retains its existing behavior.
 Source: https://segaretro.org/images/c/c3/Sangokushiretsuden_md_HK_manual.pdf.pdf
+
+### In-game presentation settings (HK manual pp.6–7,20–21)
+A on the basic category menu opens presentation settings. C commits animation and text speed together; B cancels. No category lock or strategic effect is issued. Missing legacy values default in the draft. The UI uses provisional left/right focus and up/down edits; strategic messages reveal at provisional 16/32/64 characters per second without changing dismissal. Animation is stored but original command cutscenes are still missing. The exact layout, input and timing require direct capture.
+Source: https://segaretro.org/images/c/c3/Sangokushiretsuden_md_HK_manual.pdf.pdf

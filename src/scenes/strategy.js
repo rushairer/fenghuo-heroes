@@ -16,16 +16,82 @@ import { drawWorldRiver } from '../game/world-art.js'
 
 const CATEGORIES=['domestic','diplomacy','military']
 const cursorStep=8
+const PRESENTATION_SPEEDS=[['slow','慢'],['normal','普通'],['fast','快']]
+const MESSAGE_CHARS_PER_SECOND={slow:16,normal:32,fast:64} // provisional display cadence
 export class StrategyScene{
   constructor(app){this.app=app;if(!app.store.hasGame()&&!app.store.load()){app.go('title');return}this.view='map';this.stage=app.store.mode==='inspection'?'survey':'march';this.menuIndex=0;this.category=app.store.inspectionCategoryForActive()??'domestic';this.message='';this.targetCity=null;this.infoTab=0;this.marchFrom=null;this.saveIndex=0;this.commandSubmenu=[];this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.taxRateDraft=0;this.taxRateOriginal=null;this.transportSource=null;this.transportDestination=null;this.transportHint='';this.transportLoadIndex=0;this.actionDraft=null;this.transferDraft=null;this.messageReturnView='map';this.snapCursorToOwnedCity()}
-  update(_dt,input){const key=input.consume();if(!key||!this.app.store.hasGame())return;const b=mdButton(key);if(b==='HD')return this.app.toggleHd();if(this.view==='message')return this.updateMessage(b);if(this.view==='category')return this.updateCategory(b);if(this.view==='target')return this.updateTarget(b);if(this.view==='commands')return this.updateCommands(b);if(this.view==='action-draft')return this.updateActionDraft(b);if(this.view==='transfer-draft')return this.updateTransferDraft(b);if(this.view==='tax-rate')return this.updateTaxRate(b);if(this.view==='transport-target')return this.updateTransportTarget(b);if(this.view==='transport-load')return this.updateTransportLoad(b);if(this.view==='info')return this.updateInfo(b);if(this.view==='city-status')return this.updateCityStatus(b);if(this.view==='save')return this.updateSave(b);this.updateMap(b)}
+  update(_dt,input){if(!this.app.store.hasGame())return;this.advanceMessageReveal(_dt);const key=input.consume();if(!key)return;const b=mdButton(key);if(b==='HD')return this.app.toggleHd();if(this.view==='message')return this.updateMessage(b);if(this.view==='category')return this.updateCategory(b);if(this.view==='presentation-settings')return this.updatePresentationSettings(b);if(this.view==='target')return this.updateTarget(b);if(this.view==='commands')return this.updateCommands(b);if(this.view==='action-draft')return this.updateActionDraft(b);if(this.view==='transfer-draft')return this.updateTransferDraft(b);if(this.view==='tax-rate')return this.updateTaxRate(b);if(this.view==='transport-target')return this.updateTransportTarget(b);if(this.view==='transport-load')return this.updateTransportLoad(b);if(this.view==='info')return this.updateInfo(b);if(this.view==='city-status')return this.updateCityStatus(b);if(this.view==='save')return this.updateSave(b);this.updateMap(b)}
   mapCities(){return this.app.store.mapProfile.cities}
   cityById(id){return this.app.store.mapProfile?.cityById?.[id]??null}
   moveCursor(dx,dy){const s=this.app.store.state;this.app.store.setCursor(s.cursor.x+dx*cursorStep,s.cursor.y+dy*cursorStep);this.app.audio.move()}
   updateMap(b){const store=this.app.store,s=store.state;if(b==='LEFT')this.moveCursor(-1,0);if(b==='RIGHT')this.moveCursor(1,0);if(b==='UP')this.moveCursor(0,-1);if(b==='DOWN')this.moveCursor(0,1);if(b==='B'){this.app.audio.cancel();return}if(this.stage==='survey'){if(b==='A'){this.infoTab=0;this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.view='info';this.app.audio.confirm();return}if(b==='START'){this.infoTab=1;this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.view='info';this.app.audio.confirm();return}if(b==='C'){const city=store.cityAt(s.cursor.x,s.cursor.y,12);if(city){this.targetCity=city.id;this.view='city-status';this.app.audio.confirm()}else{this.stage='command';this.openCategory()}}return}if(this.stage==='command'){if(b==='A'){this.infoTab=0;this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.view='info';this.app.audio.confirm();return}if(b==='START'){this.requestFinishTurn();return}if(b==='C'){const city=store.cityAt(s.cursor.x,s.cursor.y,12),locked=store.inspectionCategoryForActive();if(!city){this.openCategory()}else if(!locked){this.message=CHINESE_COPY_GAPS.commandEntryHint.text();this.view='message';this.app.audio.alert()}else if(s.cities[city.id].owner!==store.humanFaction){this.message=CHINESE_COPY_GAPS.foreignCityCommandRejected.text();this.view='message';this.app.audio.alert()}else{this.category=locked;this.targetCity=city.id;this.view='commands';this.menuIndex=0;this.app.audio.confirm()}}return}if(this.stage==='march'){if(b==='A'){this.infoTab=1;this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.view='info';this.app.audio.confirm();return}if(b==='START'){this.requestFinishTurn();return}if(b==='C'){this.message=CHINESE_COPY_GAPS.retiredAdjacentMarchHint.text();this.view='message';this.app.audio.alert();return}}}
   openCategory(){const locked=this.app.store.inspectionCategoryForActive();this.menuIndex=Math.max(0,CATEGORIES.indexOf(locked??this.category));this.view='category';this.app.audio.confirm()}
-  updateMessage(b){if(['A','B','C','START'].includes(b)){this.view=this.messageReturnView??'map';this.messageReturnView='map';this.app.audio.confirm()}}
-  updateCategory(b){if(b==='UP'){this.menuIndex=(this.menuIndex+2)%3;this.app.audio.move()}if(b==='DOWN'){this.menuIndex=(this.menuIndex+1)%3;this.app.audio.move()}if(b==='B'){this.view='map';this.app.audio.cancel();return}if(isInspectionConfirmButton(b)){const next=CATEGORIES[this.menuIndex];if(!this.app.store.lockInspectionCategory(next)){const locked=this.app.store.inspectionCategoryForActive();this.message=CHINESE_COPY_GAPS.commandCategoryLocked.text(CATEGORY_LABELS[locked]);this.view='message';this.app.audio.alert();return}this.category=next;this.view='target';this.app.audio.confirm()}}
+  updateMessage(b){if(['A','B','C','START'].includes(b)){this.view=this.messageReturnView??'map';this.messageReturnView='map';this.messageRevealSource=null;this.messageRevealElapsed=0;this.app.audio.confirm()}}
+  advanceMessageReveal(dt){
+    if(this.view!=='message'){
+      this.messageRevealSource=null
+      this.messageRevealElapsed=0
+      return
+    }
+    if(this.messageRevealSource!==this.message){
+      this.messageRevealSource=this.message
+      this.messageRevealElapsed=0
+    }
+    if(Number.isFinite(dt)&&dt>0)this.messageRevealElapsed+=dt
+  }
+  visibleMessage(){
+    const chars=Array.from(this.message??'')
+    const rate=Object.hasOwn(MESSAGE_CHARS_PER_SECOND,this.app.store.state.textSpeed)
+      ?MESSAGE_CHARS_PER_SECOND[this.app.store.state.textSpeed]:MESSAGE_CHARS_PER_SECOND.normal
+    const elapsed=this.messageRevealSource===this.message?this.messageRevealElapsed??0:0
+    return chars.slice(0,Math.floor(elapsed*rate/1000)).join('')
+  }
+  openPresentationSettings(){
+    const state=this.app.store.state
+    this.presentationDraft={
+      animation:typeof state.animation==='boolean'?state.animation:true,
+      textSpeed:PRESENTATION_SPEEDS.some(([id])=>id===state.textSpeed)?state.textSpeed:'normal',
+    }
+    this.presentationFocus=0
+    this.presentationError=''
+    this.view='presentation-settings'
+    this.app.audio.confirm()
+  }
+  updatePresentationSettings(b){
+    if(b==='B'){
+      this.presentationDraft=null
+      this.view='category'
+      this.app.audio.cancel()
+      return
+    }
+    if(b==='LEFT'||b==='RIGHT'){
+      this.presentationFocus=1-this.presentationFocus
+      this.app.audio.move()
+      return
+    }
+    if(b==='UP'||b==='DOWN'){
+      const draft=this.presentationDraft
+      if(this.presentationFocus===0)draft.animation=!draft.animation
+      else{
+        const index=PRESENTATION_SPEEDS.findIndex(([id])=>id===draft.textSpeed)
+        draft.textSpeed=PRESENTATION_SPEEDS[(index+(b==='UP'?2:1))%3][0]
+      }
+      this.presentationError=''
+      this.app.audio.move()
+      return
+    }
+    if(b!=='C')return
+    try{this.app.store.setPresentationSettings(this.presentationDraft)}
+    catch{
+      this.presentationError='設定儲存失敗，請再試。'
+      this.app.audio.alert()
+      return
+    }
+    this.presentationDraft=null
+    this.view='category'
+    this.app.audio.confirm()
+  }
+  updateCategory(b){if(b==='A'&&this.stage==='command'&&this.app.store.mode==='inspection')return this.openPresentationSettings();if(b==='UP'){this.menuIndex=(this.menuIndex+2)%3;this.app.audio.move()}if(b==='DOWN'){this.menuIndex=(this.menuIndex+1)%3;this.app.audio.move()}if(b==='B'){this.view='map';this.app.audio.cancel();return}if(isInspectionConfirmButton(b)){const next=CATEGORIES[this.menuIndex];if(!this.app.store.lockInspectionCategory(next)){const locked=this.app.store.inspectionCategoryForActive();this.message=CHINESE_COPY_GAPS.commandCategoryLocked.text(CATEGORY_LABELS[locked]);this.view='message';this.app.audio.alert();return}this.category=next;this.view='target';this.app.audio.confirm()}}
   updateTarget(b){if(b==='LEFT')this.moveCursor(-1,0);if(b==='RIGHT')this.moveCursor(1,0);if(b==='UP')this.moveCursor(0,-1);if(b==='DOWN')this.moveCursor(0,1);if(b==='B'){this.view='map';this.app.audio.cancel();return}if(isInspectionConfirmButton(b)){const s=this.app.store.state,city=this.app.store.cityAt(s.cursor.x,s.cursor.y,12);if(!city||s.cities[city.id].owner!==this.app.store.humanFaction){this.message=CHINESE_COPY_GAPS.ownCityRequired.text();this.view='message';this.app.audio.alert();return}this.targetCity=city.id;this.view='city-status';this.message=CHINESE_COPY_GAPS.confirmCategoryAtCity.text(city.name,CATEGORY_LABELS[this.category]);this.app.audio.confirm()}}
   updateCityStatus(b){if(b==='B'){this.view=this.stage==='survey'?'map':'target';this.app.audio.cancel();return}if(isInspectionConfirmButton(b)&&this.stage==='command'&&this.targetCity){this.commandSubmenu=[];this.view='commands';this.menuIndex=0;this.app.audio.confirm()}}
   updateCommands(b){
@@ -373,13 +439,13 @@ export class StrategyScene{
   }
   resetForActiveTurn(){this.view='map';this.stage=this.app.store.mode==='inspection'?'survey':'march';this.category=this.app.store.inspectionCategoryForActive()??'domestic';this.menuIndex=0;this.commandSubmenu=[];this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.taxRateDraft=0;this.taxRateOriginal=null;this.transportSource=null;this.transportDestination=null;this.transportHint='';this.transportLoadIndex=0;this.actionDraft=null;this.transferDraft=null;this.messageReturnView='map';this.targetCity=null;this.marchFrom=null;this.snapCursorToOwnedCity()}
   snapCursorToOwnedCity(){const store=this.app.store,city=this.mapCities().find((c)=>store.state.cities[c.id].owner===store.humanFaction);if(city){const p=cityWorldPoint(city);store.setCursor(p.x,p.y)}}
-  draw(){if(!this.app.store.hasGame())return;const r=this.app.r;r.clear('#8f6f43');this.drawWorld();this.drawDialog();if(this.view==='category')this.drawCategory();if(this.view==='target')this.drawTargetHint();if(this.view==='commands')this.drawCommands();if(this.view==='action-draft')this.drawActionDraft();if(this.view==='transfer-draft')this.drawTransferDraft();if(this.view==='tax-rate')this.drawTaxRate();if(this.view==='transport-target')this.drawTransportTargetHint();if(this.view==='transport-load')this.drawTransportLoad();if(this.view==='message')this.drawMessage();if(this.view==='info')this.drawInfo();if(this.view==='city-status')this.drawCityStatus();if(this.view==='save')this.drawSave();r.scanlines(.018)}
+  draw(){if(!this.app.store.hasGame())return;const r=this.app.r;r.clear('#8f6f43');this.drawWorld();this.drawDialog();if(this.view==='category')this.drawCategory();if(this.view==='presentation-settings')this.drawPresentationSettings();if(this.view==='target')this.drawTargetHint();if(this.view==='commands')this.drawCommands();if(this.view==='action-draft')this.drawActionDraft();if(this.view==='transfer-draft')this.drawTransferDraft();if(this.view==='tax-rate')this.drawTaxRate();if(this.view==='transport-target')this.drawTransportTargetHint();if(this.view==='transport-load')this.drawTransportLoad();if(this.view==='message')this.drawMessage();if(this.view==='info')this.drawInfo();if(this.view==='city-status')this.drawCityStatus();if(this.view==='save')this.drawSave();r.scanlines(.018)}
   drawWorld(){const r=this.app.r,state=this.app.store.state,camera=cameraFor(state.cursor);r.fillRect(0,0,MAP_VIEW_W,MAP_VIEW_H,'#aa8050');for(const feature of PRESENTATION_MOUNTAIN_RANGES){if(!isVisible(feature,camera,34))continue;const p=toScreen(feature,camera);this.drawMountain(p.x,p.y,feature.variant,feature.scale)}for(const feature of PRESENTATION_HILL_CLUSTERS){if(!isVisible(feature,camera,22))continue;const p=toScreen(feature,camera);this.drawForest(p.x,p.y,feature.variant,feature.scale)}drawWorldRiver(r,{camera,widthScale:1.34});for(const city of this.mapCities()){const wp=cityWorldPoint(city);if(!isVisible(wp,camera,20))continue;const sp=toScreen(wp,camera);this.drawCity(city,sp.x,sp.y)}const cursor=toScreen(state.cursor,camera);drawTargetMapCursor(r,cursor.x,cursor.y,{width:16,height:16,scale:.92})}
   drawMountain(x,y,index=0,scale=1){drawTargetMountainRange(this.app.r,x,y,index,1.02*scale)}
   drawForest(x,y,index=0,scale=1){drawTargetHillCluster(this.app.r,x,y,index,.9*scale)}
   drawCity(city,x,y){const rt=this.app.store.state.cities[city.id],f=FACTION_BY_ID[rt.owner]??FACTION_BY_ID.neutral;drawTargetInspectionFort(this.app.r,x,y,f.color,.88)}
   drawDialog(){const r=this.app.r,s=this.app.store.state,p=s.cursor,city=this.app.store.cityAt(p.x,p.y,12),ruler=FACTION_BY_ID[this.app.store.humanFaction]?.ruler??'';let line1='',line2='';if(this.stage==='survey'){line1=city?`${city.name}的情況。按 C 查看國力。`:'狀況視察：移動方框查看各地。';line2='A 統治國一覽　START 全體地圖　空白處 C 進入本月命令'}else if(this.stage==='command'){const locked=this.app.store.inspectionCategoryForActive();line1=locked?`${ruler}，本月執行「${CATEGORY_LABELS[locked]}」。`:monthlyCommandPrompt(ruler);line2=locked?'把方框移到本國城池按 C　START 結束本月':'把方框移到空白處按 C 決定 內政／外交／軍備'}else{line1=city?`行軍：${city.name}`:'行軍：選擇出發城。';line2='本國城池按 C 編成行軍　START 結束本月'}const box=drawStrategyTextWindow(r,0,MAP_VIEW_H,MAP_VIEW_W,224-MAP_VIEW_H);r.text(line1,box.textX,box.primaryTextY,9,'#171717','left','top',SERIF,'600');r.text(line2,box.textX,box.secondaryTextY,6.5,'#423d37')}
-  drawCategory(){const r=this.app.r,ruler=FACTION_BY_ID[this.app.store.humanFaction]?.ruler??'';drawStrategyPanel(r,78,54,164,91,'#000','#a86d14');r.text(monthlyCommandPrompt(ruler),160,64,9,'#f0e2bd','center','top',SERIF,'600');CATEGORIES.forEach((k,i)=>r.text(`${i===this.menuIndex?'▶':'　'}${CATEGORY_LABELS[k]}`,122,88+i*16,10,i===this.menuIndex?COLORS.cyan:'#e9e0c8'))}
+  drawCategory(){const r=this.app.r,ruler=FACTION_BY_ID[this.app.store.humanFaction]?.ruler??'';drawStrategyPanel(r,78,54,164,91,'#000','#a86d14');r.text(monthlyCommandPrompt(ruler),160,64,9,'#f0e2bd','center','top',SERIF,'600');CATEGORIES.forEach((k,i)=>r.text(`${i===this.menuIndex?'▶':'　'}${CATEGORY_LABELS[k]}`,122,88+i*16,10,i===this.menuIndex?COLORS.cyan:'#e9e0c8'));r.text('A 動畫／表示速度',160,136,6,'#887f6d','center')}
   drawTargetHint(){const r=this.app.r;drawStrategyPanel(r,72,184,176,31,'#000','#9b6514');r.text(`${CATEGORY_LABELS[this.category]}：選擇本國城池`,160,192,8,COLORS.cyan,'center');r.text('C 決定　B 返回',160,205,6,'#9c927f','center')}
   drawCityStatus(){const r=this.app.r,city=this.cityById(this.targetCity),rt=this.app.store.state.cities[this.targetCity],f=FACTION_BY_ID[rt?.owner]??FACTION_BY_ID.neutral;drawStrategyPanel(r,54,38,212,126,'#020202','#b07118');r.text(city?.name??'',160,48,15,'#f0d477','center','top',SERIF,'700');r.text(f?.label??'',160,70,8,f?.color??'#fff','center');const rows=[['兵力',rt?.troops],['金',rt?.gold],['米',rt?.food],['產值',rt?.development],['統治',rt?.rule],['防衛',rt?.defense],['訓練',rt?.training]];rows.forEach(([label,value],i)=>{const col=i<4?0:1,row=col===0?i:i-4;r.text(label,75+col*101,91+row*15,7,'#9e947e');r.text(value??'—',139+col*101,91+row*15,7,'#eee2c3','right')});r.text(this.stage==='command'?'C 繼續選命令　B 返回':'B/C 返回',160,148,6,'#847b69','center')}
   drawCommands(){
@@ -494,7 +560,18 @@ export class StrategyScene{
     })
     r.text(this.transportHint||'↑↓ 選擇　C 決定　B 返回',160,157,6,'#b5a88b','center')
   }
-  drawMessage(){const r=this.app.r;drawStrategyPanel(r,40,77,240,65,'#000','#b07118');r.wrapText(this.message,160,90,208,11,8,'#f0e4c5','center');r.text('A / B / C 關閉',160,126,6,'#8a806e','center')}
+  drawPresentationSettings(){
+    const r=this.app.r,draft=this.presentationDraft
+    if(!draft)return
+    drawStrategyPanel(r,56,53,208,118,'#000','#b07118')
+    r.text('設定',160,62,11,'#f0d477','center','top',SERIF,'700')
+    r.text('動畫',108,82,10,this.presentationFocus===0?COLORS.cyan:'#e9e0c8','center')
+    r.text('表示速度',211,82,10,this.presentationFocus===1?COLORS.cyan:'#e9e0c8','center')
+    r.text(draft.animation?'看':'不看',108,104,12,this.presentationFocus===0?COLORS.cyan:'#e9e0c8','center')
+    r.text(PRESENTATION_SPEEDS.find(([id])=>id===draft.textSpeed)?.[1]??'普通',211,104,12,this.presentationFocus===1?COLORS.cyan:'#e9e0c8','center')
+    r.text(this.presentationError||'←→ 選項　↑↓ 變更　C 決定　B 取消',160,149,7,this.presentationError?'#ed9a83':'#9e947e','center')
+  }
+  drawMessage(){const r=this.app.r;drawStrategyPanel(r,40,77,240,65,'#000','#b07118');r.wrapText(this.visibleMessage(),160,90,208,11,8,'#f0e4c5','center');r.text('A / B / C 關閉',160,126,6,'#8a806e','center')}
   drawInfo(){
     const r=this.app.r,s=this.app.store.state
     drawStrategyPanel(r,18,20,284,170,'#020202','#b07118')

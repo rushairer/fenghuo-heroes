@@ -134,6 +134,24 @@ export class GameStore {
   setActiveCity(id){this.assertState();this.state.activeCity=id}
   inspectionCategoryForActive(){this.assertState();return this.state.inspectionCategories?.[this.humanFaction]??null}
   lockInspectionCategory(category){this.assertState();if(this.mode!=='inspection')return false;if(!this.state.inspectionCategories)this.state.inspectionCategories={};const current=this.state.inspectionCategories[this.humanFaction];if(current&&current!==category)return false;this.state.inspectionCategories[this.humanFaction]=category;this.save();return true}
+  setPresentationSettings({animation,textSpeed}={}){
+    this.assertState()
+    if(typeof animation!=='boolean'||!['slow','normal','fast'].includes(textSpeed)){
+      throw new RangeError('無效的動畫或表示速度設定。')
+    }
+    const previous=Object.fromEntries(['animation','textSpeed'].map(key=>[key,{present:Object.hasOwn(this.state,key),value:this.state[key]}]))
+    try{
+      this.state.animation=animation
+      this.state.textSpeed=textSpeed
+      this.save()
+    }catch(error){
+      for(const [key,entry] of Object.entries(previous)){
+        if(entry.present)this.state[key]=entry.value
+        else delete this.state[key]
+      }
+      throw error
+    }
+  }
   setTaxRate(cityId,rate){
     this.assertState()
     if(this.mode!=='inspection'||this.inspectionCategoryForActive()!=='domestic'){
