@@ -206,9 +206,9 @@ export function applyVisualQaState(app, qaState) {
     const cityId=firstOwnedCityId(app)
     if(!cityId||typeof scene.beginInspectionActionDraft!=='function')return false
     scene.stage='command'
-    scene.category='domestic'
+    scene.category=qaState==='inspection-defense'?'military':'domestic'
     scene.targetCity=cityId
-    app.store.lockInspectionCategory('domestic')
+    app.store.lockInspectionCategory(scene.category)
     if(qaState==='inspection-transfer'){
       if(typeof scene.beginInspectionTransferDraft!=='function')return false
       scene.beginInspectionTransferDraft()

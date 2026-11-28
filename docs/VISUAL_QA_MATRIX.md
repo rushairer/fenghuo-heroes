@@ -15,8 +15,9 @@ inspection tools, not gameplay evidence.
 | full-map | strategy | whole-map presentation | canonical 40-city migration still blocked |
 | officer-list | strategy | officer drill-down | opening faction roster only |
 | officer-status | strategy | officer status schema | names/roles only; values uncalibrated |
-| inspection-develop | strategy | executing officer and investment | preview only, no resource mutation |
-| inspection-welfare | strategy | executing officer and investment | preview only, no resource mutation |
+| inspection-develop | strategy | executing officer and monthly budget | configuration only, no resource mutation |
+| inspection-welfare | strategy | executing officer and monthly budget | configuration only, no resource mutation |
+| inspection-defense | strategy | provisional executing officer and monthly budget | military configuration only, no resource mutation |
 | inspection-educate | strategy | non-ruler education target and investment | preview only; loyalty/virtue uncalibrated |
 | inspection-transfer | strategy | officer and friendly-city transfer draft | preview only; officer location and travel time unchanged |
 | march-compose | strategy | march preparation | QA month is forced to an even month |

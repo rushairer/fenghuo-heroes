@@ -355,3 +355,7 @@ Production named-roster composition now supports integer allocations including t
 ### Recurring development/welfare configuration (HK manual pp.20–21)
 - [x] Persist named officer and monthly budget per city and command; reopen with the previous configuration. Confirm only during the domestic phase; cancel without writing; rollback on save failure. Keep scaffold roster provenance explicit.
 - [ ] Execute recurring monthly settlements, officer exclusivity, cancellation/suspension, affordability and verified effects. Stored plans are explicitly configured-unapplied and neither debit funds nor restrict other commands.
+
+### Recurring military defense configuration (HK manual pp.22–23)
+- [x] Defense can recur monthly according to the HK manual. Reuse the officer/budget configuration draft in the military command group; persist and reopen an unapplied plan independently of development and welfare. Validate the matching category at commit.
+- [ ] Verify the actual defense actor/budget controls, settlement, exclusive officer eligibility, cancellation and defensive effects. The shared input flow is an engineering projection; no funds, defense, officers or other campaign values are changed by the plan.

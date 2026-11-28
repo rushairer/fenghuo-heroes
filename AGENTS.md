@@ -27,8 +27,8 @@ clean-room implementation rather than restoring archived prototypes.
 - Clearly distinguish screen/control structure, observed behavior, and
   exact numeric effects. See docs/INSPECTION_COMMAND_PARITY_V1.md and
   docs/FIELD_BATTLE_PARITY.md. Currently development/welfare/education
-  support actor and investment preparation; development/welfare may persist
-  explicitly unapplied monthly configurations, education remains PREVIEW only.
+  support actor and investment preparation; development/welfare/defense may persist
+  explicitly unapplied monthly configurations (defense under military), education remains PREVIEW only.
   None executes effects, debits resources or restricts officers.
 - Officer transfer is another PREVIEW-only command: never change the stored
   city assignments until relocation timing/requirements have original evidence.

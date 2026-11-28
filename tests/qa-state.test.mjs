@@ -21,6 +21,7 @@ test('visual QA state catalog covers setup, strategy, march, siege and duel scre
     'officer-status',
     'inspection-develop',
     'inspection-welfare',
+    'inspection-defense',
     'inspection-educate',
     'inspection-transfer',
     'march-compose',
@@ -348,4 +349,14 @@ test('siege month-boundary QA opens one day before the engineering stop',()=>{
   assert.equal(app.scene.runtime.day,29)
   assert.equal(app.scene.runtime.carryoverPending,false)
   assert.equal(storageForVisualQa('siege-month-boundary',{}),null)
+})
+
+test('defense QA opens the recurring draft in the military category',()=>{
+  const app=strategyApp()
+  assert.equal(initialSceneForVisualQa('inspection-defense'),'strategy')
+  assert.equal(applyVisualQaState(app,'inspection-defense'),true)
+  assert.equal(app.scene.view,'action-draft')
+  assert.equal(app.scene.category,'military')
+  assert.equal(app.scene.actionDraft.commandId,'defense')
+  assert.equal(app.store.state.inspectionCategory,'military')
 })

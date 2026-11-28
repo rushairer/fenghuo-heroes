@@ -3,7 +3,7 @@ import { assertRuntimeMapProfile } from './map-profile-validation.js'
 import { ORIGINAL_189_RULERS } from './original-data.js'
 import { defaultScenarioStartStateFactory } from './scenario-start-state.js'
 import { isTaxRate } from './tax-parity.js'
-import { isDomesticPlanCommand } from './domestic-plan.js'
+import { domesticPlanCategory } from './domestic-plan.js'
 import { openingOfficerListForCity } from './officer-roster.js'
 import { inspectionActionDraftStatus, inspectionActionDraftSummary } from './inspection-action-draft.js'
 import { executeMarchTurn } from './march.js'
@@ -157,11 +157,12 @@ export class GameStore {
   }
   setDomesticPlan(draft){
     this.assertState()
-    if(this.mode!=='inspection'||this.inspectionCategoryForActive()!=='domestic'){
-      throw new Error('只可在內政視察月設定每月委任。')
+    const category=domesticPlanCategory(draft?.commandId)
+    if(!category||draft.phase!=='review'){
+      throw new Error('每月委任必須先完成開發、福利或防衛的核對。')
     }
-    if(!isDomesticPlanCommand(draft?.commandId)||draft.phase!=='review'){
-      throw new Error('每月委任必須先完成開發或福利的核對。')
+    if(this.mode!=='inspection'||this.inspectionCategoryForActive()!==category){
+      throw new Error('只可在相應的內政或軍備視察月設定每月委任。')
     }
     const check=inspectionActionDraftStatus(this,draft)
     if(!check.ok)throw new Error(check.reason)

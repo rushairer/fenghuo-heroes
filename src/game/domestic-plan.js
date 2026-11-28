@@ -1,7 +1,11 @@
-// HK manual pp.20–21: development and welfare have recurring officer/budget
-// assignments. Persistence is configuration only until settlement is calibrated.
-export const DOMESTIC_PLAN_COMMANDS=Object.freeze(['develop','welfare'])
+// HK manual pp.20–23: development, welfare and defense can recur monthly.
+// Defense reuses the provisional officer/budget draft; its exact UI is unmeasured.
+// The legacy domesticPlans save key is retained for compatibility.
+export const DOMESTIC_PLAN_COMMANDS=Object.freeze(['develop','welfare','defense'])
 export function isDomesticPlanCommand(id){return DOMESTIC_PLAN_COMMANDS.includes(id)}
+export function domesticPlanCategory(id){
+  return isDomesticPlanCommand(id)?(id==='defense'?'military':'domestic'):null
+}
 export function validDomesticPlan(plan){
   return Boolean(plan)&&typeof plan==='object'&&!Array.isArray(plan)&&
     typeof plan.owner==='string'&&plan.owner.trim().length>0&&

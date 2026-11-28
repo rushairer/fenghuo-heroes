@@ -200,7 +200,7 @@ export class StrategyScene{
       this.app.audio.confirm()
     }catch(error){
       this.actionDraft=null
-      this.message=error instanceof Error?error.message:'內政命令準備失敗。'
+      this.message=error instanceof Error?error.message:'命令準備失敗。'
       this.messageReturnView='commands'
       this.view='message'
       this.app.audio.alert()
@@ -217,7 +217,7 @@ export class StrategyScene{
         :transitionInspectionActionDraft(this.actionDraft,button,gold)
     }
     catch(error){
-      this.message=error instanceof Error?error.message:'內政命令準備資料無效。'
+      this.message=error instanceof Error?error.message:'命令準備資料無效。'
       this.messageReturnView='commands'
       this.actionDraft=null
       this.view='message'
@@ -573,7 +573,7 @@ export class StrategyScene{
       r.text(isDomesticPlanCommand(d.commandId)?'每月委任核對':'準備命令預覽',160,81,9,COLORS.cyan,'center')
       r.text(role+'：'+actor.name,160,105,8,'#e5d4ac','center')
       r.text((isDomesticPlanCommand(d.commandId)?'每月預算：':'投入金：')+d.gold,160,124,8,'#e5d4ac','center')
-      r.text(isDomesticPlanCommand(d.commandId)?'確認儲存委任，暫不結算':'尚無效果公式，確認也不會執行',160,147,6.5,'#bf9a72','center')
+      r.text(d.commandId==='defense'?'暫定委任流程，原版輸入未校準':isDomesticPlanCommand(d.commandId)?'確認儲存委任，暫不結算':'尚無效果公式，確認也不會執行',160,147,6.5,'#bf9a72','center')
     }
     r.text('C 下一步／確認　B 返回／取消',160,185,6,'#a69b86','center')
   }

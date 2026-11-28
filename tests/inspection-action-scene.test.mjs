@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { GameStore } from '../src/game/store.js'
 import { StrategyScene } from '../src/scenes/strategy.js'
 
-function makeScene(){
+function makeScene(category='domestic'){
   const store=new GameStore(null)
   store.newGame({humanFactions:['cao']})
-  store.lockInspectionCategory('domestic')
+  store.lockInspectionCategory(category)
   const scene=Object.create(StrategyScene.prototype)
   scene.app={store,audio:{confirm(){},move(){},cancel(){},alert(){}}}
   Object.assign(scene,{
-    view:'commands',stage:'command',category:'domestic',
+    view:'commands',stage:'command',category,
     commandSubmenu:[],menuIndex:0,targetCity:'xuchang',
     actionDraft:null,message:'',messageReturnView:'map',
   })
@@ -98,4 +98,25 @@ test('domestic action confirmation rejects an officer deployed after selection',
   scene.updateMessage('C')
   assert.equal(scene.view,'action-draft')
   assert.equal(scene.actionDraft.phase,'officer')
+})
+
+test('military defense enters the recurring configuration from the real menu',()=>{
+  const scene=makeScene('military')
+  scene.menuIndex=4 // recruit, weapons, intel, talent, defense
+  const before=structuredClone(scene.app.store.state)
+  scene.updateCommands('C')
+  assert.equal(scene.view,'action-draft')
+  assert.equal(scene.actionDraft.commandId,'defense')
+  scene.updateActionDraft('C')
+  scene.updateActionDraft('RIGHT')
+  scene.updateActionDraft('C')
+  scene.updateActionDraft('C')
+  const plan=scene.app.store.state.cities.xuchang.domesticPlans.defense
+  assert.equal(plan.gold,2)
+  assert.equal(plan.status,'configured-unapplied')
+  before.cities.xuchang.domesticPlans={defense:plan}
+  assert.deepEqual(scene.app.store.state,before)
+  scene.updateMessage('B')
+  assert.equal(scene.view,'commands')
+  assert.equal(scene.menuIndex,4)
 })

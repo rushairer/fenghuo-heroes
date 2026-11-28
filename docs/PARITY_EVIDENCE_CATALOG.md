@@ -302,3 +302,6 @@ These are externally hosted reference frames, not production assets or canonical
 
 ### Recurring development/welfare
 HK manual pp.20–21 indexed text explicitly describes monthly continuation using an assigned officer and budget: https://segaretro.org/images/c/c3/Sangokushiretsuden_md_HK_manual.pdf.pdf (page image retrieval returned HTTP 403). Japanese MD play log https://saitamat.blog.fc2.com/blog-entry-378.html corroborates automatic recurrence and reports officer exclusivity. Chinese player discussion https://www.ptt.cc/bbs/Old-Games/M.1298730665.A.ED3.html corroborates ongoing assignments. Exact settlement, release, exclusivity and effect rules remain unverified; only stored configuration is enabled.
+
+### Recurring defense (HK manual pp.22–23)
+The indexed HK manual explicitly states that defense may continue monthly in the same manner as development and welfare: https://segaretro.org/images/c/c3/Sangokushiretsuden_md_HK_manual.pdf.pdf . Direct scan retrieval returned HTTP 403. This confirms recurrence, not the exact actor/budget controls or numerical effect. The shared draft is an engineering projection and remains configured-unapplied.

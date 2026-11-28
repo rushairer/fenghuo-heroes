@@ -7,6 +7,7 @@ export const INSPECTION_DRAFT_COMMANDS=Object.freeze({
   develop:Object.freeze({id:'develop',label:'開發',officerRole:'executor'}),
   welfare:Object.freeze({id:'welfare',label:'福利',officerRole:'executor'}),
   educate:Object.freeze({id:'educate',label:'教育',officerRole:'target-non-ruler'}),
+  defense:Object.freeze({id:'defense',label:'防衛',officerRole:'executor'}),
 })
 
 export function inspectionDraftCommand(commandId){

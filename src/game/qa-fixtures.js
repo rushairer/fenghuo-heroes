@@ -11,6 +11,7 @@ export const MARCH_VISUAL_QA_STATES = Object.freeze([
 export const INSPECTION_VISUAL_QA_STATES = Object.freeze([
   'inspection-develop',
   'inspection-welfare',
+  'inspection-defense',
   'inspection-educate',
   'inspection-transfer',
 ])

@@ -17,7 +17,7 @@ const step=(draft,key,gold)=>transitionInspectionActionDraft(draft,key,gold)
 
 test('only documented action workflows can enter a preparation screen',()=>{
   const store=setup()
-  assert.deepEqual(Object.keys(INSPECTION_DRAFT_COMMANDS),['develop','welfare','educate'])
+  assert.deepEqual(Object.keys(INSPECTION_DRAFT_COMMANDS),['develop','welfare','educate','defense'])
   assert.throws(()=>newInspectionActionDraft(store,'xuchang','recruit'),/未知/)
   assert.throws(()=>newInspectionActionDraft(store,'xinye','develop'),/本國/)
   store.finishCurrentTurn()
@@ -87,7 +87,7 @@ test('no-money and stale-money state fail closed before review or completion',()
 test('read-only preparation cannot be used to mutate a saved game',()=>{
   const store=setup()
   const before=JSON.stringify(store.state)
-  for(const command of ['develop','welfare','educate']){
+  for(const command of ['develop','welfare','educate','defense']){
     const draft=newInspectionActionDraft(store,'xuchang',command)
     const b=step(draft,'C',store.state.cities.xuchang.gold).draft
     const c=step(b,'C',store.state.cities.xuchang.gold).draft
@@ -115,7 +115,7 @@ test('deployed officers are excluded from domestic action drafts',()=>{
   const initial=newInspectionActionDraft(store,'xuchang','develop')
   const name=initial.candidates[0].name
   store.state.armies=[{faction:'cao',officerNames:[name]}]
-  for(const command of ['develop','welfare','educate']){
+  for(const command of ['develop','welfare','educate','defense']){
     const draft=newInspectionActionDraft(store,'xuchang',command)
     assert.ok(draft.candidates.every(row=>row.name!==name))
   }
