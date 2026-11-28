@@ -119,8 +119,8 @@ instant-transfer UI.
 
 The manual explicitly documents an end command that terminates the current month's
 orders and advances to the next ruler/phase. Runtime `結束` therefore calls the
-existing turn-finalization/save flow; it is not passed to `executeInspection()` as
-a fake city action.
+existing turn-finalization/save flow only after an explicit confirmation; it is not passed to `executeInspection()` as a fake city action. HK manual pp.22–23 describes choosing 是 before proceeding to the next ruler's strategy. All three explicit 結束 entries now open a yes/no confirmation: C on 是 proceeds, C on 否 or B returns to the same command selection. A and START do not confirm this dialog. The default 否 and panel geometry are provisional safety/presentation choices. The existing last-human save prompt follows the affirmative choice; B there returns to the originating command menu. The engineering START shortcut remains unchanged.
+Source: https://segaretro.org/images/c/c3/Sangokushiretsuden_md_HK_manual.pdf.pdf
 
 ## Formula boundary
 

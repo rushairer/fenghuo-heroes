@@ -317,3 +317,8 @@ The repository does not distribute ROM dumps or extracted Sega artwork/audio. Wh
 - [x] Restore the basic command menu A entry (HK manual pp.6–7,20–21) to animation/display-speed settings; C commits, B cancels, and category selection is preserved.
 - [x] Persist both values atomically, with provisional strategic message reveal speed. Animation configuration is stored, not yet connected to original command cutscenes.
 - [ ] Measure original layout, input, cadence and cutscene behavior against direct target frames.
+
+### Manual-backed inspection end confirmation
+- [x] HK manual pp.22–23 documents affirmative confirmation before advancing the ruler/phase. All three explicit inspection 結束 entries now require C on 是; B or 否 preserves the command context and does not advance the calendar or write the save.
+- [x] Preserve the existing last-human save prompt and return to the command menu if cancelled. The engineering START shortcut is unchanged.
+- [ ] Measure original prompt copy, layout, initial selection and save/confirmation sequencing from direct target frames.
