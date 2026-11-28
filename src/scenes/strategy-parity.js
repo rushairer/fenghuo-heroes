@@ -12,6 +12,7 @@ import { StrategyScene as MarchStrategyScene } from './strategy-march.js'
 const ROUTE_STEP = MARCH_RUNTIME_PROJECTION.routeStepWorld
 const GOLD_STEPS = [1, 10, 100, 1000]
 const TROOP_STEPS = [100, 10, 1]
+const FOOD_DAY_STEPS = [1, 10, 100]
 
 export class StrategyScene extends MarchStrategyScene {
   constructor(app) {
@@ -88,6 +89,7 @@ export class StrategyScene extends MarchStrategyScene {
     super.beginMarchCompose(cityId)
     this.marchGoldStep = 1
     this.marchTroopStep = 100
+    this.marchFoodDayStep = 1
     const available = this.availableOfficerNames()
     this.officerCursor = 0
     this.selectedOfficerNames = available.length ? [available[0]] : []
@@ -143,7 +145,11 @@ export class StrategyScene extends MarchStrategyScene {
       }
       if (this.composeFocus === 3) {
         const maxDays = maxFoodDaysForStock(this.marchTroops, count, city.food)
-        this.marchFoodDays = Math.max(0, Math.min(maxDays, this.marchFoodDays + delta))
+        if (!Number.isSafeInteger(city.food) || city.food < 0) {
+          this.app.audio.alert()
+          return
+        }
+        this.marchFoodDays = Math.max(0, Math.min(maxDays, this.marchFoodDays + delta * (this.marchFoodDayStep ?? 1)))
       }
       this.marchFood = foodForDays(this.marchTroops, count, this.marchFoodDays)
       this.app.audio.move()
@@ -157,6 +163,12 @@ export class StrategyScene extends MarchStrategyScene {
     if ((b === 'A' || b === 'C') && this.composeFocus === 2) {
       const index = GOLD_STEPS.indexOf(this.marchGoldStep ?? 1)
       this.marchGoldStep = GOLD_STEPS[(index + 1) % GOLD_STEPS.length]
+      this.app.audio.move()
+      return
+    }
+    if ((b === 'A' || b === 'C') && this.composeFocus === 3) {
+      const index = FOOD_DAY_STEPS.indexOf(this.marchFoodDayStep ?? 1)
+      this.marchFoodDayStep = FOOD_DAY_STEPS[(index + 1) % FOOD_DAY_STEPS.length]
       this.app.audio.move()
       return
     }
@@ -276,8 +288,13 @@ export class StrategyScene extends MarchStrategyScene {
       if (this.marchArmyId) {
         rerouteArmy(this.app.store, this.marchArmyId, this.marchRoute, {reason:this.marchRouteReason})
       } else {
-        this.reconcileMarchOfficers(this.availableOfficerNames())
-        if(!this.selectedOfficerNames.length)throw new Error('沒有可出陣的武將。')
+        // A confirmed route must not silently submit a smaller officer group
+        // or reduced provision load than the reviewed composition.
+        const available=new Set(this.availableOfficerNames())
+        if(!this.selectedOfficerNames.length||!this.selectedOfficerNames.every(name=>available.has(name)))throw new Error('出陣武將已變更，請重新編成。')
+        const city=this.app.store.state.cities[this.marchFrom]
+        const required=foodForDays(this.marchTroops,this.officerCount(),this.marchFoodDays)
+        if(required!==this.marchFood||!Number.isSafeInteger(city?.food)||city.food<required)throw new Error('兵糧已變更，請重新編成。')
         queueMarch(this.app.store, {
           from:this.marchFrom,
           route:this.marchRoute,
@@ -321,7 +338,7 @@ export class StrategyScene extends MarchStrategyScene {
       { label:'武將', value:`${count}人` },
       { label:'兵力', value:this.composeFocus===1?`${this.marchTroops}（±${this.marchTroopStep??100}）`:this.marchTroops },
       { label:'軍資金', value:this.composeFocus===2?`${this.marchGold}（±${this.marchGoldStep??1}）`:this.marchGold },
-      { label:'兵糧日數', value:`${this.marchFoodDays}日` },
+      { label:'兵糧日數', value:this.composeFocus===3?`${this.marchFoodDays}日（±${this.marchFoodDayStep??1}）`:`${this.marchFoodDays}日` },
       { label:'路線', value:'指定' },
     ]
     rows.forEach(({ label, value }, i) => {
@@ -332,7 +349,7 @@ export class StrategyScene extends MarchStrategyScene {
       r.text(label, 91, y, 8, color)
       r.text(value, 234, y, 8, focused ? COLORS.cyan : '#eee0bd', 'right')
     })
-    r.text(this.composeFocus===1?'←→ 兵力　A/C 切換步進':this.composeFocus===2?'←→ 金額　A/C 切換步進':officerLabel, 160, 149, 6, '#b8aa8c', 'center')
+    r.text(this.composeFocus===1?'←→ 兵力　A/C 切換步進':this.composeFocus===2?'←→ 金額　A/C 切換步進':this.composeFocus===3?'←→ 日數　A/C 切換步進':officerLabel, 160, 149, 6, '#b8aa8c', 'center')
     r.text(`1日 ${daily}米 × ${this.marchFoodDays}日 = ${food}米`, 160, 162, 6, '#a99d82', 'center')
   }
 

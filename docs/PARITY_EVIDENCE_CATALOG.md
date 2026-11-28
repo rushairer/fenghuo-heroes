@@ -296,3 +296,6 @@ These are externally hosted reference frames, not production assets or canonical
 
 ### Small sortie lead (Tier C)
 - https://www.sohu.com/a/338382887_120303910 (2019-09-03) describes a named ten-soldier sortie in a special training setup. The Baidu answer https://zhidao.baidu.com/question/589166069091354725.html reproduces the same account and is not independent. This supports relaxing the engineering minimum for known officers, not exact original capacity, steps, garrison or battle effects. HK manual pp.30–31 indexed figure text shows a 171-soldier tactical count; original departure controls remain unmeasured.
+
+### Provision duration lead (Tier C)
+- https://zhidao.baidu.com/question/589166069091354725.html reports a 999-day provision choice in a special training setup; the same account is reproduced at https://www.sohu.com/a/338382887_120303910. Not independent corroboration, nor proof of a maximum or exact input controls. HK manual pp.24–25 confirms choosing grain and the daily ration formula; scan retrieval returned HTTP 403.
