@@ -91,6 +91,8 @@ clean-room implementation rather than restoring archived prototypes.
   the in-memory campaign when the new save cannot be written.
 - For cities with only 200 troops, preselect 100 for marching to retain
   the provisional 100-soldier garrison; never show an over-budget draft.
+  Officer-only dispatch may allocate zero soldiers with a known named officer;
+  positive allocations retain the existing engineering garrison constraint.
 
 
 ## 2026-10-09 battle-day and persistence closure

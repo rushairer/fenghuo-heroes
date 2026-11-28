@@ -289,3 +289,13 @@ scaffold still exposes only its explicitly unverified faction roster;
 it cannot establish a city headcount. This is an internal consistency
 projection, not evidence for the original return-to-city, transfer or
 post-battle officer-placement rules.
+
+### Officer-only march (cross-edition community observation)
+
+A contemporary 1992 Japanese player report describes removing a commander's soldiers and marching with provisions; a later Japanese play record describes the same zero-soldier transport interception technique, and Chinese player guides describe officer-only departure even without provisions. These are corroborating workflow reports, not direct target-edition numeric captures.
+
+- https://groups.google.com/g/fj.sys.famicom/c/5q-x1Huko2c
+- https://oreore.red/md-sangokushiretuden
+- https://www.sohu.com/a/338382887_120303910
+
+The existing production march composition and queue now accept zero soldiers with a known named officer. Positive allocations still obey the provisional minimum 100 soldiers and 100-soldier retained garrison; a city below 200 can draft zero soldiers without reducing its existing garrison. The existing food formula still charges the officer count and records starvation if provisions run out. No experience, health changes, cargo interception result, original speed or officer-only combat result is inferred. Exact target-edition eligibility and troop reassignment require direct capture.

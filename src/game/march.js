@@ -25,7 +25,7 @@ export function validateMarchAllocation(source,{troops,food,gold}){
   if(!source||!wholeNonNegative(source.troops)||!wholeNonNegative(source.food)||!wholeNonNegative(source.gold)){
     throw new Error('出發城的兵力、兵糧或軍資金資料無效。')
   }
-  if(!Number.isSafeInteger(troops)||troops<100||troops>source.troops-100){
+  if(!wholeNonNegative(troops)||(troops!==0&&(troops<100||troops>source.troops-100))){
     throw new Error('出陣兵力不足：至少須留下100兵守城。')
   }
   if(!wholeNonNegative(food)||food>source.food){
@@ -207,6 +207,11 @@ export function queueMarch(store, {
     if(displaced)throw new Error(roster.cityAssignmentVerified
       ?`${displaced}不在目前的出發城駐守。`
       :`${displaced}不屬於本勢力的暫定開局武將名冊。`)
+  }
+  // Officer-only marching is reported in both Chinese and Japanese play records.
+  // Do not extend the anonymous legacy army path to this case.
+  if(troops===0&&(!names.length||!roster.rows.length)){
+    throw new Error('無兵出陣必須選擇名冊內的實際武將。')
   }
   const nOfficers=names.length||officerCount
   if(!Number.isSafeInteger(nOfficers)||nOfficers<1){

@@ -326,3 +326,7 @@ The repository does not distribute ROM dumps or extracted Sega artwork/audio. Wh
 ### Recruitment preparation (HK manual p.23)
 - [x] Production 軍備／徵兵 opens a read-only hundred-person amount draft followed by named officer selection, with B back/cancel and live source/roster validation. No resources or officer assignments change.
 - [ ] Capture actual cost at multiple amounts, population and maximum rules, active/reserve balances and individual officer capacity/transfer behavior. The indexed example shows 1000 recruits and 1000 gold, but does not establish a general cost formula. The draft shortcuts and maximum are provisional engineering limits only; no recruitment or soldier allocation is executed.
+
+### Officer-only march
+- [x] Allow a named officer to depart with zero soldiers through the existing persistent march workflow, corroborated by Chinese and Japanese player reports. Preserve the positive-allocation engineering garrison guard and apply existing officer ration accounting; no soldier debit for zero allocation.
+- [ ] Verify original zero-soldier dispatch eligibility, experience, starvation consequences, transport interception and combat in direct Chinese-edition captures.

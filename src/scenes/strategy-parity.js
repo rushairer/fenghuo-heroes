@@ -77,8 +77,8 @@ export class StrategyScene extends MarchStrategyScene {
 
   beginMarchCompose(cityId) {
     const city = this.app.store.state.cities[cityId]
-    if(!city||!Number.isSafeInteger(city.troops)||city.troops<200){
-      this.message='城內兵力不足：至少須留下100兵守城。'
+    if(!city||!Number.isSafeInteger(city.troops)||city.troops<0){
+      this.message='城內兵力資料無效。'
       this.view='message'
       this.app.audio.alert()
       return
@@ -120,7 +120,7 @@ export class StrategyScene extends MarchStrategyScene {
       const delta = b === 'RIGHT' ? 1 : -1
       const count = this.officerCount()
       if (this.composeFocus === 1) {
-        this.marchTroops = Math.max(100, Math.min(city.troops - 100, this.marchTroops + delta * 100))
+        this.marchTroops = Math.max(0, Math.min(Math.floor((city.troops - 100)/100)*100, this.marchTroops + delta * 100))
         const maxDays = maxFoodDaysForStock(this.marchTroops, count, city.food)
         this.marchFoodDays = Math.min(this.marchFoodDays, maxDays)
       }
