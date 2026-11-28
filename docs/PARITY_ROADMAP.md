@@ -322,3 +322,7 @@ The repository does not distribute ROM dumps or extracted Sega artwork/audio. Wh
 - [x] HK manual pp.22–23 documents affirmative confirmation before advancing the ruler/phase. All three explicit inspection 結束 entries now require C on 是; B or 否 preserves the command context and does not advance the calendar or write the save.
 - [x] Preserve the existing last-human save prompt and return to the command menu if cancelled. The engineering START shortcut is unchanged.
 - [ ] Measure original prompt copy, layout, initial selection and save/confirmation sequencing from direct target frames.
+
+### Recruitment preparation (HK manual p.23)
+- [x] Production 軍備／徵兵 opens a read-only hundred-person amount draft followed by named officer selection, with B back/cancel and live source/roster validation. No resources or officer assignments change.
+- [ ] Capture actual cost at multiple amounts, population and maximum rules, active/reserve balances and individual officer capacity/transfer behavior. The indexed example shows 1000 recruits and 1000 gold, but does not establish a general cost formula. The draft shortcuts and maximum are provisional engineering limits only; no recruitment or soldier allocation is executed.

@@ -7,6 +7,7 @@ import { TARGET_INSPECTION_PALETTE, drawTargetHillCluster, drawTargetInspectionF
 import { inspectionCommandItems, inspectionCommandPath, isInspectionConfirmButton } from '../game/inspection-command-parity.js'
 import { inspectionActionDraftStatus, inspectionActionDraftSummary, inspectionDraftCommand, newInspectionActionDraft, transitionInspectionActionDraft } from '../game/inspection-action-draft.js'
 import { inspectionTransferDraftSummary, newInspectionTransferDraft, transitionInspectionTransferDraft } from '../game/inspection-transfer-draft.js'
+import { newRecruitmentDraft, recruitmentDraftStatus, transitionRecruitmentDraft } from '../game/recruitment-draft.js'
 import { adjustTaxRate } from '../game/tax-parity.js'
 import { PRESENTATION_HILL_CLUSTERS, PRESENTATION_MOUNTAIN_RANGES } from '../game/strategy-map-presentation.js'
 import { drawStrategyPanel, drawStrategyTextWindow } from '../game/ui-art.js'
@@ -20,7 +21,7 @@ const PRESENTATION_SPEEDS=[['slow','慢'],['normal','普通'],['fast','快']]
 const MESSAGE_CHARS_PER_SECOND={slow:16,normal:32,fast:64} // provisional display cadence
 export class StrategyScene{
   constructor(app){this.app=app;if(!app.store.hasGame()&&!app.store.load()){app.go('title');return}this.view='map';this.stage=app.store.mode==='inspection'?'survey':'march';this.menuIndex=0;this.category=app.store.inspectionCategoryForActive()??'domestic';this.message='';this.targetCity=null;this.infoTab=0;this.marchFrom=null;this.saveIndex=0;this.commandSubmenu=[];this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.taxRateDraft=0;this.taxRateOriginal=null;this.transportSource=null;this.transportDestination=null;this.transportHint='';this.transportLoadIndex=0;this.actionDraft=null;this.transferDraft=null;this.messageReturnView='map';this.snapCursorToOwnedCity()}
-  update(_dt,input){if(!this.app.store.hasGame())return;this.advanceMessageReveal(_dt);const key=input.consume();if(!key)return;const b=mdButton(key);if(b==='HD')return this.app.toggleHd();if(this.view==='message')return this.updateMessage(b);if(this.view==='category')return this.updateCategory(b);if(this.view==='presentation-settings')return this.updatePresentationSettings(b);if(this.view==='target')return this.updateTarget(b);if(this.view==='commands')return this.updateCommands(b);if(this.view==='action-draft')return this.updateActionDraft(b);if(this.view==='transfer-draft')return this.updateTransferDraft(b);if(this.view==='tax-rate')return this.updateTaxRate(b);if(this.view==='transport-target')return this.updateTransportTarget(b);if(this.view==='transport-load')return this.updateTransportLoad(b);if(this.view==='info')return this.updateInfo(b);if(this.view==='city-status')return this.updateCityStatus(b);if(this.view==='end-confirm')return this.updateEndConfirmation(b);if(this.view==='save')return this.updateSave(b);this.updateMap(b)}
+  update(_dt,input){if(!this.app.store.hasGame())return;this.advanceMessageReveal(_dt);const key=input.consume();if(!key)return;const b=mdButton(key);if(b==='HD')return this.app.toggleHd();if(this.view==='message')return this.updateMessage(b);if(this.view==='category')return this.updateCategory(b);if(this.view==='presentation-settings')return this.updatePresentationSettings(b);if(this.view==='target')return this.updateTarget(b);if(this.view==='commands')return this.updateCommands(b);if(this.view==='recruit-draft')return this.updateRecruitmentDraft(b);if(this.view==='action-draft')return this.updateActionDraft(b);if(this.view==='transfer-draft')return this.updateTransferDraft(b);if(this.view==='tax-rate')return this.updateTaxRate(b);if(this.view==='transport-target')return this.updateTransportTarget(b);if(this.view==='transport-load')return this.updateTransportLoad(b);if(this.view==='info')return this.updateInfo(b);if(this.view==='city-status')return this.updateCityStatus(b);if(this.view==='end-confirm')return this.updateEndConfirmation(b);if(this.view==='save')return this.updateSave(b);this.updateMap(b)}
   mapCities(){return this.app.store.mapProfile.cities}
   cityById(id){return this.app.store.mapProfile?.cityById?.[id]??null}
   moveCursor(dx,dy){const s=this.app.store.state;this.app.store.setCursor(s.cursor.x+dx*cursorStep,s.cursor.y+dy*cursorStep);this.app.audio.move()}
@@ -149,6 +150,7 @@ export class StrategyScene{
       this.beginTransportTargeting()
       return
     }
+    if(item.id==='recruit')return this.beginRecruitmentDraft()
     if(item.id==='transfer')return this.beginInspectionTransferDraft()
     if(item.kind==='action'&&inspectionDraftCommand(item.id))return this.beginInspectionActionDraft(item.id)
     this.messageReturnView='map'
@@ -156,6 +158,39 @@ export class StrategyScene{
     this.commandSubmenu=[]
     this.view='message'
     this.app.audio.confirm()
+  }
+  beginRecruitmentDraft(){
+    try{
+      this.recruitmentDraft=newRecruitmentDraft(this.app.store,this.targetCity)
+      this.recruitmentError=''
+      this.view='recruit-draft'
+      this.app.audio.confirm()
+    }catch(error){
+      this.recruitmentDraft=null
+      this.message=error.message
+      this.messageReturnView='commands'
+      this.view='message'
+      this.app.audio.alert()
+    }
+  }
+  updateRecruitmentDraft(button){
+    if(!this.recruitmentDraft){this.view='commands';return}
+    const result=transitionRecruitmentDraft(this.app.store,this.recruitmentDraft,button)
+    this.recruitmentDraft=result.draft
+    this.recruitmentError=result.reason??''
+    if(result.status==='cancelled'){
+      this.recruitmentDraft=null
+      this.view='commands'
+      this.app.audio.cancel()
+    }else if(result.status==='invalid')this.app.audio.alert()
+    else if(result.status==='updated')this.app.audio.move()
+    else if(result.status==='preview-only'){
+      this.message='徵兵預覽：'+result.draft.amount+'人；調整對象：'+result.draft.officerName+'。費用及兵力分配尚未校準，不扣金、不增兵。'
+      this.recruitmentDraft=null
+      this.messageReturnView='commands'
+      this.view='message'
+      this.app.audio.confirm()
+    }
   }
   beginInspectionActionDraft(commandId){
     try{
@@ -451,9 +486,9 @@ export class StrategyScene{
     this.resetForActiveTurn()
     return true
   }
-  resetForActiveTurn(){this.view='map';this.stage=this.app.store.mode==='inspection'?'survey':'march';this.category=this.app.store.inspectionCategoryForActive()??'domestic';this.menuIndex=0;this.commandSubmenu=[];this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.taxRateDraft=0;this.taxRateOriginal=null;this.transportSource=null;this.transportDestination=null;this.transportHint='';this.transportLoadIndex=0;this.actionDraft=null;this.transferDraft=null;this.messageReturnView='map';this.targetCity=null;this.marchFrom=null;this.snapCursorToOwnedCity()}
+  resetForActiveTurn(){this.recruitmentDraft=null;this.recruitmentError='';this.view='map';this.stage=this.app.store.mode==='inspection'?'survey':'march';this.category=this.app.store.inspectionCategoryForActive()??'domestic';this.menuIndex=0;this.commandSubmenu=[];this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.taxRateDraft=0;this.taxRateOriginal=null;this.transportSource=null;this.transportDestination=null;this.transportHint='';this.transportLoadIndex=0;this.actionDraft=null;this.transferDraft=null;this.messageReturnView='map';this.targetCity=null;this.marchFrom=null;this.snapCursorToOwnedCity()}
   snapCursorToOwnedCity(){const store=this.app.store,city=this.mapCities().find((c)=>store.state.cities[c.id].owner===store.humanFaction);if(city){const p=cityWorldPoint(city);store.setCursor(p.x,p.y)}}
-  draw(){if(!this.app.store.hasGame())return;const r=this.app.r;r.clear('#8f6f43');this.drawWorld();this.drawDialog();if(this.view==='category')this.drawCategory();if(this.view==='presentation-settings')this.drawPresentationSettings();if(this.view==='target')this.drawTargetHint();if(this.view==='commands')this.drawCommands();if(this.view==='action-draft')this.drawActionDraft();if(this.view==='transfer-draft')this.drawTransferDraft();if(this.view==='tax-rate')this.drawTaxRate();if(this.view==='transport-target')this.drawTransportTargetHint();if(this.view==='transport-load')this.drawTransportLoad();if(this.view==='message')this.drawMessage();if(this.view==='info')this.drawInfo();if(this.view==='city-status')this.drawCityStatus();if(this.view==='end-confirm')this.drawEndConfirmation();if(this.view==='save')this.drawSave();r.scanlines(.018)}
+  draw(){if(!this.app.store.hasGame())return;const r=this.app.r;r.clear('#8f6f43');this.drawWorld();this.drawDialog();if(this.view==='category')this.drawCategory();if(this.view==='presentation-settings')this.drawPresentationSettings();if(this.view==='target')this.drawTargetHint();if(this.view==='commands')this.drawCommands();if(this.view==='recruit-draft')this.drawRecruitmentDraft();if(this.view==='action-draft')this.drawActionDraft();if(this.view==='transfer-draft')this.drawTransferDraft();if(this.view==='tax-rate')this.drawTaxRate();if(this.view==='transport-target')this.drawTransportTargetHint();if(this.view==='transport-load')this.drawTransportLoad();if(this.view==='message')this.drawMessage();if(this.view==='info')this.drawInfo();if(this.view==='city-status')this.drawCityStatus();if(this.view==='end-confirm')this.drawEndConfirmation();if(this.view==='save')this.drawSave();r.scanlines(.018)}
   drawWorld(){const r=this.app.r,state=this.app.store.state,camera=cameraFor(state.cursor);r.fillRect(0,0,MAP_VIEW_W,MAP_VIEW_H,'#aa8050');for(const feature of PRESENTATION_MOUNTAIN_RANGES){if(!isVisible(feature,camera,34))continue;const p=toScreen(feature,camera);this.drawMountain(p.x,p.y,feature.variant,feature.scale)}for(const feature of PRESENTATION_HILL_CLUSTERS){if(!isVisible(feature,camera,22))continue;const p=toScreen(feature,camera);this.drawForest(p.x,p.y,feature.variant,feature.scale)}drawWorldRiver(r,{camera,widthScale:1.34});for(const city of this.mapCities()){const wp=cityWorldPoint(city);if(!isVisible(wp,camera,20))continue;const sp=toScreen(wp,camera);this.drawCity(city,sp.x,sp.y)}const cursor=toScreen(state.cursor,camera);drawTargetMapCursor(r,cursor.x,cursor.y,{width:16,height:16,scale:.92})}
   drawMountain(x,y,index=0,scale=1){drawTargetMountainRange(this.app.r,x,y,index,1.02*scale)}
   drawForest(x,y,index=0,scale=1){drawTargetHillCluster(this.app.r,x,y,index,.9*scale)}
@@ -477,6 +512,28 @@ export class StrategyScene{
       r.text(item.label,119,rowY,8,active?COLORS.cyan:'#e8dfc8')
       if(item.kind==='submenu')r.text('›',213,rowY,8,active?COLORS.cyan:'#9c927f','right')
     })
+  }
+  drawRecruitmentDraft(){
+    const d=this.recruitmentDraft
+    if(!d)return
+    const r=this.app.r,store=this.app.store
+    const status=recruitmentDraftStatus(store,d)
+    const city=this.cityById(d.cityId)
+    drawStrategyPanel(r,42,25,236,174,'#000','#9b6514')
+    r.text('軍備 · 徵兵　'+(city?.name??'—'),160,37,10,'#efd27d','center')
+    r.text('金：'+(status.ok?store.state.cities[d.cityId].gold:'—')+'　費用：待校準',160,55,8,'#e5d4ac','center')
+    r.text('徵兵數：'+d.amount,160,74,12,COLORS.cyan,'center')
+    if(d.phase==='amount'){
+      r.text('←→ ±100　↑↓ ±1000',160,99,8,'#e5d4ac','center')
+      r.text('每次以100人為單位',160,117,7,'#bfa681','center')
+    }else{
+      r.text('現役兵：—　後備兵：—',160,95,8,'#e5d4ac','center')
+      r.text('調整對象：'+d.officerName,160,114,9,COLORS.cyan,'center')
+      r.text('↑↓ 選武將；個別兵力與上限未校準',160,133,6.5,'#bfa681','center')
+      r.text(d.cityAssignmentVerified?'城內配屬已校準':'暫定勢力名冊',160,148,6,'#bfa681','center')
+    }
+    r.text(this.recruitmentError||'僅準備預覽，不會執行徵兵',160,165,7,this.recruitmentError?'#ed9a83':'#bfa681','center')
+    r.text('C 下一步／確認　B 返回／取消',160,185,7,'#a69b86','center')
   }
   drawActionDraft(){
     const d=this.actionDraft
