@@ -290,3 +290,6 @@ These are externally hosted reference frames, not production assets or canonical
 - Chinese recorded-play description (2019-04-10): https://www.youtube.com/watch?v=K2J3b1WObyI describes Liu Bei looping back into the departure city without troops in a special suspended-siege setup. No frame inspected; normal return, cargo and experience rules remain open.
 - Japanese play log https://saitamat.blog.fc2.com/blog-entry-378.html describes carried gold/rice becoming the resources of newly occupied empty cities. Chinese chapter 15 of https://www.bilibili.com/video/BV1i4421F7cq/ is an empty-city occupation capture lead, not numeric evidence.
 - https://www.ptt.cc/man/Emulator/DC9F/D25D/D904/D93A/D603/D141/D811/DAF7/M.1114325543.A.D1E.html (2005 discussion) contains conflicting reports about transport overlap vs adjacency. Do not extend the current overlap projection to adjacent interceptions without direct measurements.
+
+### March funds input evidence
+- HK manual pp.24–25 indexed text and figure description: departure funds and provisions are specified before route confirmation; army menu displays funds, provisions and officer count. Japanese play log https://saitamat.blog.fc2.com/blog-entry-378.html (2023-05-27) reports fine-grained departure amounts rather than transport's fixed cargo. No exact numeric input limits or digit controls are verified.

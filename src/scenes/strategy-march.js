@@ -137,12 +137,15 @@ export class StrategyScene extends BaseStrategyScene{
     const stack=friendlyArmyStack(this.app.store,army.id)
     const stacked=stack.length>1
     const index=stack.findIndex(item=>item.id===army.id)
-    const height=(stacked?65:48)+options.length*15
+    const height=(stacked?77:60)+options.length*15
     const top=stacked?34:48
     drawStrategyPanel(r,85,top,150,height,'#000','#9b6514')
     r.text(stacked?`行軍 ${index+1}/${stack.length}`:'行軍',160,top+8,9,'#efd27d','center')
     if(stacked)r.text(`${army.officerNames?.[0]??army.id}　←→ 換隊`,160,top+20,7,COLORS.cyan,'center')
     options.forEach((option,i)=>r.text(`${i===this.armyMenuIndex?'▶':'　'}${option.label}`,100,top+(stacked?40:28)+i*15,8,i===this.armyMenuIndex?COLORS.cyan:'#ddd0ad'))
-    r.text(`兵${army.troops} 米${army.food}`,160,top+height-13,6,'#8e846f','center')
+    const known=value=>Number.isSafeInteger(value)&&value>=0?String(value):'—'
+    const faction=FACTION_BY_ID[army.faction]?.ruler??army.faction
+    r.text(`${faction}軍　軍資金 ${known(army.gold)}`,160,top+height-25,7,'#e8dfc8','center')
+    r.text(`兵 ${known(army.troops)}　兵糧 ${known(army.food)}　武將數 ${known(army.officerCount)}`,160,top+height-13,6.5,'#e8dfc8','center')
   }
 }
