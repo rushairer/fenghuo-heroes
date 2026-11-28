@@ -1,6 +1,7 @@
 import { WORLD_H, WORLD_W } from './world.js'
 import { FACTION_BY_ID } from './data.js'
 import { armyIdentityErrors } from './army-identity.js'
+import { isDomesticPlanCommand, validDomesticPlan } from './domestic-plan.js'
 
 // Validation precedes assigning an untrusted browser save to GameStore.
 // This is a structural compatibility gate, NOT canonical scenario evidence.
@@ -61,6 +62,10 @@ export function validateSavedGameState(state,mapProfile){
       }
       if(city.taxRate!=null&&(!Number.isInteger(city.taxRate)||city.taxRate<0||city.taxRate>99)){
         errors.push('invalid-tax-rate:'+id)
+      }
+      if(Object.hasOwn(city,'domesticPlans')&&(!isObject(city.domesticPlans)||
+        Object.entries(city.domesticPlans).some(([id,plan])=>!isDomesticPlanCommand(id)||!validDomesticPlan(plan)))){
+        errors.push('invalid-domestic-plans:'+id)
       }
       if(city.officers!=null&&!Array.isArray(city.officers)){
         errors.push('invalid-officers:'+id)

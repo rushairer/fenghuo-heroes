@@ -3,6 +3,9 @@ import { assertRuntimeMapProfile } from './map-profile-validation.js'
 import { ORIGINAL_189_RULERS } from './original-data.js'
 import { defaultScenarioStartStateFactory } from './scenario-start-state.js'
 import { isTaxRate } from './tax-parity.js'
+import { isDomesticPlanCommand } from './domestic-plan.js'
+import { openingOfficerListForCity } from './officer-roster.js'
+import { inspectionActionDraftStatus, inspectionActionDraftSummary } from './inspection-action-draft.js'
 import { executeMarchTurn } from './march.js'
 import { assertSavedGameState } from './save-validation.js'
 import { WORLD_H, WORLD_W, cityWorldPoint } from './world.js'
@@ -151,6 +154,36 @@ export class GameStore {
       }
       throw error
     }
+  }
+  setDomesticPlan(draft){
+    this.assertState()
+    if(this.mode!=='inspection'||this.inspectionCategoryForActive()!=='domestic'){
+      throw new Error('只可在內政視察月設定每月委任。')
+    }
+    if(!isDomesticPlanCommand(draft?.commandId)||draft.phase!=='review'){
+      throw new Error('每月委任必須先完成開發或福利的核對。')
+    }
+    const check=inspectionActionDraftStatus(this,draft)
+    if(!check.ok)throw new Error(check.reason)
+    const city=this.state.cities[draft.cityId]
+    if(!this.mapProfile.cityById[draft.cityId]||!Number.isSafeInteger(city.gold)||
+      !Number.isSafeInteger(draft.gold)||draft.gold<1||draft.gold>city.gold){
+      throw new Error('投入金額已超過城內現有金或資料無效。')
+    }
+    const summary=inspectionActionDraftSummary(draft)
+    const plan=Object.freeze({owner:city.owner,officerName:summary.officerName,gold:summary.gold,
+      evidence:openingOfficerListForCity(this,draft.cityId).cityAssignmentVerified
+        ?'source-backed-city-officers':'provisional-faction-roster',status:'configured-unapplied'})
+    const had=Object.hasOwn(city,'domesticPlans'),previous=city.domesticPlans
+    try{
+      city.domesticPlans={...previous,[draft.commandId]:plan}
+      this.save()
+    }catch(error){
+      if(had)city.domesticPlans=previous
+      else delete city.domesticPlans
+      throw error
+    }
+    return plan
   }
   setTaxRate(cityId,rate){
     this.assertState()

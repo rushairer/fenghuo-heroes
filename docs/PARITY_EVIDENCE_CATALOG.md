@@ -299,3 +299,6 @@ These are externally hosted reference frames, not production assets or canonical
 
 ### Provision duration lead (Tier C)
 - https://zhidao.baidu.com/question/589166069091354725.html reports a 999-day provision choice in a special training setup; the same account is reproduced at https://www.sohu.com/a/338382887_120303910. Not independent corroboration, nor proof of a maximum or exact input controls. HK manual pp.24–25 confirms choosing grain and the daily ration formula; scan retrieval returned HTTP 403.
+
+### Recurring development/welfare
+HK manual pp.20–21 indexed text explicitly describes monthly continuation using an assigned officer and budget: https://segaretro.org/images/c/c3/Sangokushiretsuden_md_HK_manual.pdf.pdf (page image retrieval returned HTTP 403). Japanese MD play log https://saitamat.blog.fc2.com/blog-entry-378.html corroborates automatic recurrence and reports officer exclusivity. Chinese player discussion https://www.ptt.cc/bbs/Old-Games/M.1298730665.A.ED3.html corroborates ongoing assignments. Exact settlement, release, exclusivity and effect rules remain unverified; only stored configuration is enabled.

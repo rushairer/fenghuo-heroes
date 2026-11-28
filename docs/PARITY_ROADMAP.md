@@ -351,3 +351,7 @@ Production named-roster composition now supports integer allocations including t
 
 - Production march composition now supports 1/10/100-day adjustment steps for the existing 0–999 day provision input. HK manual pp.24–25 confirms the daily ration formula; Chinese player report https://zhidao.baidu.com/question/589166069091354725.html describes a 999-day supply. This corroborates reachability, not the original shortcut mapping or exact maximum. The existing engineering cap is unchanged.
 - The current troop/officer ration and live city stock still determine the actual debit. A route confirmation rejects a changed officer selection or insufficient grain instead of silently submitting a different composition. No new original ration rounding or starvation effects are claimed.
+
+### Recurring development/welfare configuration (HK manual pp.20–21)
+- [x] Persist named officer and monthly budget per city and command; reopen with the previous configuration. Confirm only during the domestic phase; cancel without writing; rollback on save failure. Keep scaffold roster provenance explicit.
+- [ ] Execute recurring monthly settlements, officer exclusivity, cancellation/suspension, affordability and verified effects. Stored plans are explicitly configured-unapplied and neither debit funds nor restrict other commands.

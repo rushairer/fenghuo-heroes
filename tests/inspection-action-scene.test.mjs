@@ -6,6 +6,7 @@ import { StrategyScene } from '../src/scenes/strategy.js'
 function makeScene(){
   const store=new GameStore(null)
   store.newGame({humanFactions:['cao']})
+  store.lockInspectionCategory('domestic')
   const scene=Object.create(StrategyScene.prototype)
   scene.app={store,audio:{confirm(){},move(){},cancel(){},alert(){}}}
   Object.assign(scene,{
@@ -16,7 +17,7 @@ function makeScene(){
   return scene
 }
 
-test('development goes through actor, amount, review and read-only result',()=>{
+test('development saves a recurring configuration without applying its effect',()=>{
   const scene=makeScene()
   const before=structuredClone(scene.app.store.state)
   scene.updateCommands('C')
@@ -33,7 +34,15 @@ test('development goes through actor, amount, review and read-only result',()=>{
   assert.match(scene.message,/不扣金、不執行/)
   scene.updateMessage('B')
   assert.equal(scene.view,'commands')
+  const plan=scene.app.store.state.cities.xuchang.domesticPlans.develop
+  assert.equal(plan.gold,2)
+  assert.equal(plan.status,'configured-unapplied')
+  assert.equal(scene.app.store.state.cities.xuchang.gold,before.cities.xuchang.gold)
+  before.cities.xuchang.domesticPlans={develop:plan}
   assert.deepEqual(scene.app.store.state,before)
+  scene.beginInspectionActionDraft('develop')
+  assert.equal(scene.actionDraft.gold,2)
+  assert.equal(scene.actionDraft.candidates[scene.actionDraft.officerIndex].name,plan.officerName)
 })
 
 test('education refuses ruler targets and cancellation never changes a city',()=>{

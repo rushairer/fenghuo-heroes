@@ -1,4 +1,5 @@
 import { openingOfficerListForCity } from './officer-roster.js'
+import { domesticPlanForCity } from './domestic-plan.js'
 
 // Only workflows corroborated by Chinese-ROM play documentation are modelled.
 // No input here is permission to mutate resources or officer attributes.
@@ -43,12 +44,14 @@ export function newInspectionActionDraft(store,cityId,commandId){
       ?'目前沒有可選擇的非君主教育對象。'
       :'目前沒有可選擇的執行武將。')
   }
+  const previous=domesticPlanForCity(store,cityId,commandId)
+  const previousIndex=previous?candidates.rows.findIndex(row=>row.name===previous.officerName):-1
   return Object.freeze({
     cityId,
     commandId,
     phase:'officer',
-    officerIndex:0,
-    gold:1,
+    officerIndex:Math.max(0,previousIndex),
+    gold:previous?.gold??1,
     candidates:candidates.rows,
     cityAssignmentVerified:candidates.cityAssignmentVerified,
   })

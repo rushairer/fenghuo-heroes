@@ -9,6 +9,7 @@ import { inspectionActionDraftStatus, inspectionActionDraftSummary, inspectionDr
 import { inspectionTransferDraftSummary, newInspectionTransferDraft, transitionInspectionTransferDraft } from '../game/inspection-transfer-draft.js'
 import { newRecruitmentDraft, recruitmentDraftStatus, transitionRecruitmentDraft } from '../game/recruitment-draft.js'
 import { adjustTaxRate } from '../game/tax-parity.js'
+import { isDomesticPlanCommand } from '../game/domestic-plan.js'
 import { PRESENTATION_HILL_CLUSTERS, PRESENTATION_MOUNTAIN_RANGES } from '../game/strategy-map-presentation.js'
 import { drawStrategyPanel, drawStrategyTextWindow } from '../game/ui-art.js'
 import { TRANSPORT_LOAD_OPTIONS, transportEligibleDestinations, transportLoadStatus, transportSourceStatus, transportTargetStatus } from '../game/transport-parity.js'
@@ -237,7 +238,20 @@ export class StrategyScene{
       this.app.audio.alert()
     }else if(result.status==='preview-only'){
       const item=inspectionActionDraftSummary(this.actionDraft)
-      this.message=item.commandLabel+'：'+item.officerRole+' '+item.officerName+'，預備投入金'+item.gold+'。效果公式尚未校準：本次僅預覽，不扣金、不執行。'
+      if(isDomesticPlanCommand(item.commandId)){
+        try{
+          this.app.store.setDomesticPlan(this.actionDraft)
+        }catch(error){
+          this.message=error instanceof Error?error.message:'委任儲存失敗。'
+          this.messageReturnView='action-draft'
+          this.view='message'
+          this.app.audio.alert()
+          return
+        }
+        this.message=item.commandLabel+'：已儲存每月委任 '+item.officerName+'，預算金'+item.gold+'。結算未校準，尚不扣金、不執行。'
+      }else{
+        this.message=item.commandLabel+'：'+item.officerRole+' '+item.officerName+'，預備投入金'+item.gold+'。效果公式尚未校準：本次僅預覽，不扣金、不執行。'
+      }
       this.messageReturnView='commands'
       this.actionDraft=null
       this.view='message'
@@ -552,14 +566,14 @@ export class StrategyScene{
       })
     }else if(d.phase==='gold'){
       r.text(role+'：'+actor.name,160,79,8,'#e5d4ac','center')
-      r.text('投入金',160,98,8,'#b7aa89','center')
+      r.text(isDomesticPlanCommand(d.commandId)?'每月預算':'投入金',160,98,8,'#b7aa89','center')
       r.text(String(d.gold),160,116,17,COLORS.cyan,'center','top',SERIF,'700')
       r.text('←→ ±1　↑↓ ±100',160,145,7,'#e5d4ac','center')
     }else{
-      r.text('準備命令預覽',160,81,9,COLORS.cyan,'center')
+      r.text(isDomesticPlanCommand(d.commandId)?'每月委任核對':'準備命令預覽',160,81,9,COLORS.cyan,'center')
       r.text(role+'：'+actor.name,160,105,8,'#e5d4ac','center')
-      r.text('投入金：'+d.gold,160,124,8,'#e5d4ac','center')
-      r.text('尚無效果公式，確認也不會執行',160,147,6.5,'#bf9a72','center')
+      r.text((isDomesticPlanCommand(d.commandId)?'每月預算：':'投入金：')+d.gold,160,124,8,'#e5d4ac','center')
+      r.text(isDomesticPlanCommand(d.commandId)?'確認儲存委任，暫不結算':'尚無效果公式，確認也不會執行',160,147,6.5,'#bf9a72','center')
     }
     r.text('C 下一步／確認　B 返回／取消',160,185,6,'#a69b86','center')
   }
