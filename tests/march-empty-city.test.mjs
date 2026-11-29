@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GameStore } from '../src/game/store.js'
+import { StrategyScene } from '../src/scenes/strategy-full-map.js'
 import { buildCanonicalRuntimeMap } from '../src/game/canonical-map-profile.js'
 import { advanceMarchArmies, queueMarch, dailyFoodFor } from '../src/game/march.js'
 import { stationedOfficerListForCity } from '../src/game/officer-roster.js'
@@ -184,4 +185,51 @@ test('home cargo settlement is atomic for both monthly and standalone persistenc
     assert.equal(f.store.state.cities[id].food,before.cities[id].food+500-days)
     assert.equal(f.store.state.armies.length,0)
   }
+})
+
+test('production route editor reaches an off-lattice empty city and settles occupation',()=>{
+  const {store,source,target}=setup()
+  const scene=Object.create(StrategyScene.prototype)
+  scene.app={store,audio:{confirm(){},move(){},cancel(){},alert(){}}}
+  scene.beginMarchCompose(source.id)
+  scene.selectedOfficerNames=['關羽']
+  scene.marchTroops=0
+  scene.marchFoodDays=20
+  scene.marchFood=20
+  scene.marchGold=123
+  scene.beginNewMarchRoute()
+  const start=cityWorldPoint(source),end=cityWorldPoint(target)
+  assert.deepEqual(start,{x:28,y:44})
+  assert.deepEqual(end,{x:42,y:66})
+  for(const key of ['RIGHT','RIGHT','DOWN','DOWN','DOWN'])scene.updateMarchRoute(key)
+  assert.deepEqual(scene.marchRoute.at(-1),{x:44,y:68})
+  const before=structuredClone(store.state.cities)
+  scene.updateMarchRoute('A')
+  assert.deepEqual(scene.marchRoute.at(-1),end)
+  scene.updateMarchRoute('B')
+  assert.deepEqual(store.state.cursor,{x:44,y:68})
+  scene.updateMarchRoute('A')
+  assert.deepEqual(store.state.cities,before)
+  scene.updateMarchRoute('C')
+  assert.equal(scene.view,'message')
+  assert.equal(store.state.armies.length,1)
+  assert.deepEqual(store.state.armies[0].route.at(-1),end)
+  advanceMarchArmies(store,6*MARCH_RUNTIME_PROJECTION.routeNodeDays)
+  assert.equal(store.state.cities[target.id].owner,'liu')
+  assert.equal(store.state.cities[target.id].gold,123)
+  assert.equal(store.state.cities[target.id].food,14)
+})
+
+test('canonical route marker shortcut refuses equal-distance targets and preserves a draft',()=>{
+  const scene=Object.create(StrategyScene.prototype)
+  let alerts=0
+  scene.app={store:{mapProfile:{canonical:true,cities:[
+    {x:6,y:8,coordinateSpace:'world-640x448'},
+    {x:10,y:8,coordinateSpace:'world-640x448'},
+  ],villages:[]},state:{cursor:{x:8,y:8}},setCursor(){throw Error('unexpected movement')}},
+  audio:{alert(){alerts++}}}
+  scene.marchRoute=[{x:8,y:8}]
+  scene.updateMarchRoute('A')
+  assert.equal(alerts,1)
+  assert.deepEqual(scene.marchRoute,[{x:8,y:8}])
 })

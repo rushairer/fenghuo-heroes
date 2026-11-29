@@ -408,3 +408,7 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] Chinese and Japanese guides corroborate that an overlapping foreign transport can be raided for gold and rice. For the canonical runtime only, an already-overlapping intermediate route point with exactly one stationary opposing waiting army and a complete uncontested march observation now transfers intact cargo to that army and removes the convoy. Copy the army ledger inside the existing monthly transaction; log the provisional settlement, protect overflow and roll back on failed saves.
 - [ ] The recipient ledger, amount, precise timing, alliance exceptions, moving contact and city/endpoint raids still require direct Chinese-edition captures. Current cross-faction opposition and transfer of intact cargo are engineering projections, not measured original rules. Ambiguous contacts remain held and canonical activation remains blocked.
+
+### Canonical route endpoint reachability
+- [x] Canonical cursor uses domain world bounds and exact city hits take precedence over nearby markers. A during route editing explicitly adds a unique nearest city/village endpoint within one existing route step, with B undo and C confirmation. Test the production scene through actual empty-city occupation rather than constructing a route only in the domain test.
+- [ ] Measure original cursor grid, landmark contact and input mapping. The A shortcut and exact endpoint are engineering conventions, not calibrated original controls. Canonical data and production activation remain blocked.

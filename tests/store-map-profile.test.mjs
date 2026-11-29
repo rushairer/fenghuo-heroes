@@ -110,3 +110,21 @@ test('an injected scenario factory cannot accidentally deliver the 189 ledger fo
   assert.throws(()=>store.newGame({scenarioYear:200,humanFactions:['cao']}),/does not match/)
   assert.equal(store.hasGame(),false)
 })
+
+test('canonical cursor reaches world-edge markers while scaffold keeps its legacy margin',()=>{
+  const evidence=completeCanonicalMapEvidence()
+  evidence.cityCoordinates[1]={...evidence.cityCoordinates[1],x:3,y:2,space:'world-640x448'}
+  const profile=buildCanonicalRuntimeMap(evidence)
+  const store=new GameStore(null,{mapProfile:profile,scenarioStartStateFactory:canonical189TestScenarioFactory()})
+  store.newGame({scenarioYear:189,humanFactions:['liu']})
+  store.setCursor(0,0)
+  assert.deepEqual(store.state.cursor,{x:0,y:0})
+  store.setCursor(3,2)
+  assert.equal(store.cityAt(3,2)?.id,'zh-02')
+  store.setCursor(-1,999)
+  assert.deepEqual(store.state.cursor,{x:0,y:448})
+  const scaffold=new GameStore(null)
+  scaffold.newGame({humanFactions:['liu']})
+  scaffold.setCursor(0,0)
+  assert.deepEqual(scaffold.state.cursor,{x:8,y:8})
+})

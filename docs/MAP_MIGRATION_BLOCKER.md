@@ -243,3 +243,7 @@ start-state construction no longer reads ownership from map evidence.
 ## Canonical runtime coordinate-space contract
 
 Compiled canonical cities already carry 640×448 world-space coordinates and now declare `coordinateSpace: 'world-640x448'`. The shared `cityWorldPoint` projection returns those values directly; legacy scaffold cities still use the logical-to-world conversion. This prevents doubled positions beyond the map extent in navigation and march/arrival resolution. It changes no evidence records or activation gates. Canonical villages already use world coordinates and are unchanged.
+
+## Canonical cursor and route reachability
+
+Canonical geometry can place a marker within the scaffold's legacy eight-unit cursor margin or off its route lattice. The canonical cursor now uses the existing domain world bounds; exact city hit testing prefers the nearest marker. During route editing A can append a unique nearest city/village within one existing route step, so an exact arrival can be expressed without bypassing route validation or settlement. The scaffold remains unchanged. This is an engineering affordance, not measured original navigation; activation evidence remains required.

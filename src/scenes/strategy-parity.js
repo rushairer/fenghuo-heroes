@@ -270,7 +270,37 @@ export class StrategyScene extends MarchStrategyScene {
     this.app.audio.confirm()
   }
 
+  // Exact city/village arrival is required by the narrow canonical
+  // settlement rules, but arbitrary evidence coordinates need not be on
+  // the route's 8-unit lattice. A explicitly appends one bounded endpoint
+  // step to a unique nearest marker; it never moves the army or auto-settles.
+  // This shortcut is an engineering input convention, not original parity.
+  appendCanonicalRouteMarker() {
+    const store=this.app.store,profile=store.mapProfile
+    const last=this.marchRoute.at(-1)
+    if(!profile?.canonical||!last)return false
+    let nearest=null,distance=Infinity,ambiguous=false
+    const points=[...profile.cities.map(cityWorldPoint),...profile.villages]
+    for(const point of points){
+      const d=Math.max(Math.abs(point.x-last.x),Math.abs(point.y-last.y))
+      if(!Number.isSafeInteger(point.x)||!Number.isSafeInteger(point.y)||d>ROUTE_STEP)continue
+      if(d<distance){nearest=point;distance=d;ambiguous=false}
+      else if(d===distance)ambiguous=true
+    }
+    if(!nearest||distance===0||ambiguous)return false
+    store.setCursor(nearest.x,nearest.y)
+    const cursor=store.state.cursor
+    if(cursor.x!==nearest.x||cursor.y!==nearest.y)return false
+    this.marchRoute.push({x:cursor.x,y:cursor.y})
+    return true
+  }
+
   updateMarchRoute(b) {
+    if(b==='A'&&this.app.store.mapProfile?.canonical){
+      if(this.appendCanonicalRouteMarker())this.app.audio.move()
+      else this.app.audio.alert()
+      return
+    }
     if (['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(b)) {
       const dx = b === 'LEFT' ? -1 : b === 'RIGHT' ? 1 : 0
       const dy = b === 'UP' ? -1 : b === 'DOWN' ? 1 : 0

@@ -133,8 +133,28 @@ export class GameStore {
   // player's data. TitleScene must require an explicit overwrite decision.
   hasStoredSave(){return Boolean(this.storage?.getItem?.(SAVE_KEY))}
   addLog(msg){this.assertState();this.state.log.unshift(msg);this.state.log=this.state.log.slice(0,8)}
-  cityAt(x,y,tolerance=7){return this.mapProfile.cities.find((c)=>{const p=cityWorldPoint(c);return Math.abs(p.x-x)<=tolerance&&Math.abs(p.y-y)<=tolerance})??null}
-  setCursor(x,y){this.assertState();this.state.cursor.x=clamp(x,8,WORLD_W-8);this.state.cursor.y=clamp(y,8,WORLD_H-8)}
+  cityAt(x,y,tolerance=7){
+    // Canonical markers can be closer than the legacy cursor hit radius.
+    // An exact hit must not be shadowed by an earlier nearby city.
+    let nearest=null,distance=Infinity
+    for(const city of this.mapProfile.cities){
+      const p=cityWorldPoint(city)
+      const d=Math.max(Math.abs(p.x-x),Math.abs(p.y-y))
+      if(d<=tolerance&&d<distance){
+        if(!this.mapProfile.canonical)return city
+        nearest=city;distance=d
+      }
+    }
+    return nearest
+  }
+  setCursor(x,y){
+    this.assertState()
+    // Evidence-backed map markers may lie within the old scaffold's 8-unit
+    // display margin. The canonical cursor uses the domain's world bounds.
+    const margin=this.mapProfile.canonical?0:8
+    this.state.cursor.x=clamp(x,margin,WORLD_W-margin)
+    this.state.cursor.y=clamp(y,margin,WORLD_H-margin)
+  }
   setActiveCity(id){this.assertState();this.state.activeCity=id}
   inspectionCategoryForActive(){this.assertState();return this.state.inspectionCategories?.[this.humanFaction]??null}
   lockInspectionCategory(category){this.assertState();if(this.mode!=='inspection')return false;if(!this.state.inspectionCategories)this.state.inspectionCategories={};const current=this.state.inspectionCategories[this.humanFaction];if(current&&current!==category)return false;this.state.inspectionCategories[this.humanFaction]=category;this.save();return true}
