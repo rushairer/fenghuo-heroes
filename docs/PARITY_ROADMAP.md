@@ -354,7 +354,7 @@ Production named-roster composition now supports integer allocations including t
 
 ### Recurring development/welfare configuration (HK manual pp.20–21)
 - [x] Persist named officer and monthly budget per city and command; reopen with the previous configuration. Confirm only during the domestic phase; cancel without writing; rollback on save failure. Keep scaffold roster provenance explicit.
-- [ ] Execute recurring monthly settlements, officer exclusivity, cancellation/suspension, affordability and verified effects. Stored plans are explicitly configured-unapplied and neither debit funds nor restrict other commands.
+- [ ] Execute recurring monthly settlements, officer exclusivity, cancellation/suspension, affordability and verified effects. Stored plans are explicitly configured-unapplied and neither debit funds nor restrict non-recurring commands.
 
 ### Recurring military defense configuration (HK manual pp.22–23)
 - [x] Defense can recur monthly according to the HK manual. Reuse the officer/budget configuration draft in the military command group; persist and reopen an unapplied plan independently of development and welfare. Validate the matching category at commit.
@@ -373,3 +373,7 @@ Production named-roster composition now supports integer allocations including t
 ### Recurring configuration removal
 - [x] Reopen an existing plan with a management screen; explicitly confirm removal even with no funds or no eligible officer. Validate the reviewed snapshot and phase/category/ownership; preserve other plans and rollback failed saves. This is engineering lifecycle completion for configured-unapplied plans, not a calibrated original release action.
 - [ ] Confirm original release controls and eligibility and implement actual recurring execution/occupation only with target-edition evidence.
+
+### Exclusive recurring configuration slots
+- [x] The 2023 Japanese play log reports distinct assigned development/welfare officers and exclusive ongoing duties. Reject a second recurring configuration for the same named officer across the owner's cities, including defense as an engineering consistency guard. Reuse live validation at review/commit, permit editing the same slot and release on removal. Ignore former-owner plans; preserve legacy duplicates for explicit repair rather than discard player data.
+- [ ] Verify Chinese-edition exclusive-duty scope (including defense), whether marching is blocked or releases an assignment, and monthly budget/settlement rules. Configuration exclusivity is not evidence of actual monthly execution.

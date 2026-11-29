@@ -19,3 +19,26 @@ export function domesticPlanForCity(store,cityId,commandId){
   const city=store?.state?.cities?.[cityId],plan=city?.domesticPlans?.[commandId]
   return validDomesticPlan(plan)&&plan.owner===city.owner?Object.freeze({...plan}):null
 }
+
+/**
+ * A configured officer cannot be promised to two recurring duties at once.
+ * Scope by owner (scaffold has faction-wide names, not verified placement).
+ * Exclude the slot being edited; do not reserve stale former-owner plans.
+ * Legacy overlapping plans remain loadable and can be cleared/reassigned.
+ * This is a configuration guard, not monthly execution or a march lock.
+ */
+export function reservedDomesticOfficerNames(store,cityId,commandId){
+  if(!isDomesticPlanCommand(commandId))return new Set()
+  const owner=store?.state?.cities?.[cityId]?.owner
+  const reserved=new Set()
+  if(!owner||owner==='neutral')return reserved
+  for(const [otherId,city] of Object.entries(store.state.cities)){
+    if(city?.owner!==owner)continue
+    for(const id of DOMESTIC_PLAN_COMMANDS){
+      if(otherId===cityId&&id===commandId)continue
+      const plan=domesticPlanForCity(store,otherId,id)
+      if(plan)reserved.add(plan.officerName)
+    }
+  }
+  return reserved
+}

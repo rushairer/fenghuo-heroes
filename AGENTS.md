@@ -29,7 +29,9 @@ clean-room implementation rather than restoring archived prototypes.
   docs/FIELD_BATTLE_PARITY.md. Currently development/welfare/education
   support actor and investment preparation; development/welfare/defense may persist
   explicitly unapplied monthly configurations (defense under military), education remains PREVIEW only.
-  None executes effects, debits resources or restricts officers.
+  None executes effects or debits resources. Recurring configurations exclude
+  officers promised to another recurring slot (owner-scoped engineering guard);
+  this does not lock officers from march or other command families.
 - Officer transfer is another PREVIEW-only command: never change the stored
   city assignments until relocation timing/requirements have original evidence.
 - Respect edition differences between JP manual and HK/Chinese target.

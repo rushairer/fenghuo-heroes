@@ -1,5 +1,5 @@
 import { openingOfficerListForCity } from './officer-roster.js'
-import { domesticPlanForCity } from './domestic-plan.js'
+import { domesticPlanForCity, reservedDomesticOfficerNames } from './domestic-plan.js'
 
 // Only workflows corroborated by Chinese-ROM play documentation are modelled.
 // No input here is permission to mutate resources or officer attributes.
@@ -20,8 +20,9 @@ function eligibleRows(store,cityId,command){
   const deployed=new Set((store.state.armies??[])
     .filter((army)=>army.faction===owner)
     .flatMap((army)=>army.officerNames??[]))
+  const reserved=reservedDomesticOfficerNames(store,cityId,command.id)
   const rows=projection.rows.filter((row)=>
-    !deployed.has(row.name)&&
+    !deployed.has(row.name)&&!reserved.has(row.name)&&
     (command.officerRole!=='target-non-ruler'||row.role!=='君主')
   )
   return Object.freeze({
@@ -43,7 +44,7 @@ export function newInspectionActionDraft(store,cityId,commandId){
   if(!candidates.rows.length){
     throw new Error(command.officerRole==='target-non-ruler'
       ?'目前沒有可選擇的非君主教育對象。'
-      :'目前沒有可選擇的執行武將。')
+      :'目前沒有可選擇的執行武將（已委任或出陣）。')
   }
   const previous=domesticPlanForCity(store,cityId,commandId)
   const previousIndex=previous?candidates.rows.findIndex(row=>row.name===previous.officerName):-1

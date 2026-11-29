@@ -161,7 +161,7 @@ export class GameStore {
     if(!category||draft.phase!=='review'){
       throw new Error('每月委任必須先完成開發、福利或防衛的核對。')
     }
-    if(this.mode!=='inspection'||this.inspectionCategoryForActive()!==category){
+    if(this.pendingConflict||this.mode!=='inspection'||this.inspectionCategoryForActive()!==category){
       throw new Error('只可在相應的內政或軍備視察月設定每月委任。')
     }
     const check=inspectionActionDraftStatus(this,draft)

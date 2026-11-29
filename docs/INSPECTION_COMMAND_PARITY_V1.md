@@ -251,3 +251,17 @@ blocked pending target-edition evidence. The Japanese play log
 https://saitamat.blog.fc2.com/blog-entry-378.html describes exclusive ongoing
 development/welfare duties but does not establish Chinese-edition removal
 controls or exact release/settlement order.
+
+### Exclusive recurring configuration slots
+
+The Japanese MD play log (2023-05-27,
+https://saitamat.blog.fc2.com/blog-entry-378.html) describes separate ongoing
+development/welfare assignments that preclude other duties. The HK manual
+documents recurrence, but the Chinese-edition release and eligibility scope
+are not yet measured. Production configuration now excludes names already
+assigned to another recurring slot in the same faction, including defense as
+an engineering consistency guard. The current slot is exempt. Revalidate
+at review/commit, ignore plans whose owner no longer matches the city, and
+allow legacy overlapping configurations to load and be cleared or reassigned.
+Education targets, marching, and other command families are unchanged.
+No monthly cost, officer attributes or original action timing is inferred.

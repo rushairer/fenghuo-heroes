@@ -318,3 +318,13 @@ seasonal milestones as blocked, never as applied income.
 ### Officer garrison — community observation
 
 Chinese-edition PTT play report (2011-03-02): https://www.ptt.cc/bbs/Old-Games/M.1299062635.A.D94.html describes a restriction requiring one officer to remain guarding a city. This is a community workflow observation, not a verified original frame or a rule for governor/ruler eligibility. The runtime applies a city-local named-officer guard when placement is verified; the scaffold only prevents exhausting its known faction roster. No troop minimum, governor rule or capture effect is inferred.
+
+### Recurring configuration exclusivity
+
+The 2023-05-27 Japanese MD play log
+https://saitamat.blog.fc2.com/blog-entry-378.html explicitly describes one
+officer each for development and welfare and ongoing duties excluding other
+actions. This is cross-edition observed behavior, not direct Chinese-edition
+proof of every command restriction. The runtime prevents duplicate recurring
+configuration slots (including defense as a provisional integrity constraint);
+actual action locks and execution remain unverified.

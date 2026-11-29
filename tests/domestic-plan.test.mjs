@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GameStore } from '../src/game/store.js'
 import { newInspectionActionDraft } from '../src/game/inspection-action-draft.js'
-import { domesticPlanForCity } from '../src/game/domestic-plan.js'
+import { domesticPlanForCity, reservedDomesticOfficerNames } from '../src/game/domestic-plan.js'
 import { validateSavedGameState } from '../src/game/save-validation.js'
 function fixture(category='domestic'){
   let raw=null,fail=false
@@ -151,4 +151,59 @@ test('removing the final defense configuration removes the empty ledger; failed 
   const otherPlan=other.setDomesticPlan(draft(other,'defense'))
   other.clearDomesticPlan('xuchang','defense',otherPlan)
   assert.equal(Object.hasOwn(other.state.cities.xuchang,'domesticPlans'),false)
+})
+
+test('recurring duties reserve distinct officers and reject a stale competing review',()=>{
+  const {store,storage}=fixture()
+  const first=draft(store,'develop')
+  const stale=draft(store,'welfare')
+  const plan=store.setDomesticPlan(first)
+  const before=structuredClone(store.state)
+  assert.throws(()=>store.setDomesticPlan(stale),/武將已不可/)
+  assert.deepEqual(store.state,before)
+  const next=draft(store,'welfare',3)
+  assert.ok(next.candidates.every(row=>row.name!==plan.officerName))
+  const welfare=store.setDomesticPlan(next)
+  assert.notEqual(welfare.officerName,plan.officerName)
+  assert.equal(draft(store,'develop').candidates[draft(store,'develop').officerIndex].name,plan.officerName)
+  const loaded=new GameStore(storage)
+  assert.equal(loaded.load(),true)
+  assert.ok(reservedDomesticOfficerNames(loaded,'xuchang','defense').has(plan.officerName))
+  assert.ok(reservedDomesticOfficerNames(loaded,'xuchang','defense').has(welfare.officerName))
+  loaded.clearDomesticPlan('xuchang','develop',plan)
+  assert.ok(newInspectionActionDraft(loaded,'xuchang','welfare').candidates.some(row=>row.name===plan.officerName))
+})
+
+test('recurring reservation is faction-wide, ignores former-owner plans, and leaves education targets alone',()=>{
+  const {store}=fixture()
+  const plan=store.setDomesticPlan(draft(store))
+  const secondCity=Object.keys(store.state.cities).find(id=>id!=='xuchang')
+  store.state.cities[secondCity].owner='cao'
+  assert.ok(reservedDomesticOfficerNames(store,secondCity,'develop').has(plan.officerName))
+  assert.ok(!reservedDomesticOfficerNames(store,'xuchang','develop').has(plan.officerName))
+  assert.equal(reservedDomesticOfficerNames(store,'xuchang','educate').size,0)
+  store.state.cities.xuchang.owner='liu'
+  assert.equal(reservedDomesticOfficerNames(store,secondCity,'develop').size,0)
+})
+
+test('legacy duplicate configurations load and can be resolved without deleting unrelated plans',()=>{
+  const {store,storage}=fixture()
+  const plan=store.setDomesticPlan(draft(store))
+  store.state.cities.xuchang.domesticPlans.welfare={...plan}
+  store.save()
+  const loaded=new GameStore(storage)
+  assert.equal(loaded.load(),true)
+  assert.ok(!newInspectionActionDraft(loaded,'xuchang','develop').candidates.some(row=>row.name===plan.officerName))
+  loaded.clearDomesticPlan('xuchang','welfare',plan)
+  assert.deepEqual(domesticPlanForCity(loaded,'xuchang','develop'),plan)
+  assert.ok(newInspectionActionDraft(loaded,'xuchang','develop').candidates.some(row=>row.name===plan.officerName))
+})
+
+test('pending battle rejects a new recurring configuration before any write',()=>{
+  const {store}=fixture()
+  const d=draft(store)
+  store.pendingConflict={kind:'field'}
+  const before=structuredClone(store.state)
+  assert.throws(()=>store.setDomesticPlan(d))
+  assert.deepEqual(store.state,before)
 })
