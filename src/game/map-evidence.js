@@ -3,10 +3,33 @@ import {
   normalizeZhRomCityName,
 } from './original-data.js'
 
+import { WORLD_SCALE, WORLD_W, WORLD_H } from './world.js'
+
 export const MAP_COORDINATE_SPACES=Object.freeze({
   logical:Object.freeze({id:'logical-320x224',width:320,height:224}),
   world:Object.freeze({id:'world-640x448',width:640,height:448}),
 })
+
+// Share the integer projection between evidence admission and runtime construction.
+export function mapEvidenceWorldPoint(record){
+  if(record.space===MAP_COORDINATE_SPACES.world.id){
+    return Object.freeze({x:Math.round(record.x),y:Math.round(record.y)})
+  }
+  if(record.space===MAP_COORDINATE_SPACES.logical.id){
+    return Object.freeze({x:Math.round(record.x*WORLD_SCALE),y:Math.round(record.y*WORLD_SCALE)})
+  }
+  throw new Error(`Unsupported canonical coordinate space: ${record.space}`)
+}
+
+function projectedPointInRange(record){
+  const point=mapEvidenceWorldPoint(record)
+  return point.x>=0&&point.x<WORLD_W&&point.y>=0&&point.y<WORLD_H
+}
+
+function projectedKey(record){
+  const {x,y}=mapEvidenceWorldPoint(record)
+  return `${x}:${y}`
+}
 
 export function mapEvidenceSourceValid(source){
   return Boolean(
@@ -29,6 +52,7 @@ export function validateCityCoordinateRecord(record,{sources=[]}={}){
   if(!space)errors.push('unknown-coordinate-space')
   if(space&&Number.isFinite(record?.x)&&Number.isFinite(record?.y)){
     if(record.x<0||record.x>=space.width||record.y<0||record.y>=space.height)errors.push('coordinate-out-of-range')
+    else if(!projectedPointInRange(record))errors.push('projected-coordinate-out-of-range')
   }
   if(typeof record?.sourceId!=='string'||!sourceIds.has(record.sourceId))errors.push('missing-source')
   if(record?.verified!==true)errors.push('not-verified')
@@ -48,7 +72,8 @@ function pointRecordInRange(record){
     Number.isFinite(record?.x)&&
     Number.isFinite(record?.y)&&
     record.x>=0&&record.x<space.width&&
-    record.y>=0&&record.y<space.height
+    record.y>=0&&record.y<space.height&&
+    projectedPointInRange(record)
   )
 }
 
@@ -107,8 +132,19 @@ export function validateCanonicalMapEvidence(evidence={}){
     (record.chosen===record.ram||record.chosen===record.numberedGuide)
   )
 
-  const duplicateVillageKeys=[...new Set(verifiedVillages.map((record)=>`${record.space}:${record.x}:${record.y}`))]
-    .filter((key)=>verifiedVillages.filter((record)=>`${record.space}:${record.x}:${record.y}`===key).length>1)
+  // Mixed spaces and fractional observations can collapse to one runtime node.
+  const projectedCities=new Map()
+  for(const record of validCoordinates){
+    const key=projectedKey(record)
+    const names=projectedCities.get(key)??new Set()
+    names.add(normalizeZhRomCityName(record.name))
+    projectedCities.set(key,names)
+  }
+  const duplicateProjectedCityKeys=[...projectedCities]
+    .filter(([,names])=>names.size>1).map(([key])=>key)
+  const villageKeys=verifiedVillages.map(projectedKey)
+  const duplicateVillageKeys=[...new Set(villageKeys)]
+    .filter((key)=>villageKeys.filter((item)=>item===key).length>1)
   const duplicateOwnershipCities=[...new Set(verifiedOwnership.map((record)=>normalizeZhRomCityName(record.city)))]
     .filter((name)=>verifiedOwnership.filter((record)=>normalizeZhRomCityName(record.city)===name).length>1)
   const routeKeys=verifiedRoutes.map((record)=>[
@@ -144,6 +180,7 @@ export function validateCanonicalMapEvidence(evidence={}){
     verifiedCityCoordinates:Object.freeze([...validCoordinates]),
     validCityCoordinateCount:uniqueCoordinateNames.size,
     duplicateCoordinateNames:Object.freeze(duplicateCoordinateNames),
+    duplicateProjectedCityKeys:Object.freeze(duplicateProjectedCityKeys),
     duplicateVillageKeys:Object.freeze(duplicateVillageKeys),
     duplicateOwnershipCities:Object.freeze(duplicateOwnershipCities),
     duplicateRouteKeys:Object.freeze(duplicateRouteKeys),

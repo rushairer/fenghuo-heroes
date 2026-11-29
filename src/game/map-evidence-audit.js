@@ -40,6 +40,7 @@ export function auditCanonicalEvidenceBundle(bundle={}){
   if(report.invalidSourceCount)blockers.push('invalid-sources')
   if(report.duplicateSourceIds.length)blockers.push('duplicate-source-ids')
   if(report.duplicateCoordinateNames.length)blockers.push('duplicate-city-coordinates')
+  if(report.duplicateProjectedCityKeys.length)blockers.push('duplicate-projected-city-points')
   if(report.duplicateRouteKeys.length)blockers.push('duplicate-routes')
   if(report.duplicateVillageKeys.length)blockers.push('duplicate-villages')
   if(report.duplicateNameResolutionKeys.length)blockers.push('duplicate-name-resolutions')
@@ -61,6 +62,7 @@ export function auditCanonicalEvidenceBundle(bundle={}){
     invalidCityCoordinates:Object.freeze(invalidCityCoordinates),
     duplicateSourceIds:report.duplicateSourceIds,
     duplicateCoordinateNames:report.duplicateCoordinateNames,
+    duplicateProjectedCityKeys:report.duplicateProjectedCityKeys,
     duplicateRouteKeys:report.duplicateRouteKeys,
     duplicateVillageKeys:report.duplicateVillageKeys,
     duplicateNameResolutionKeys:report.duplicateNameResolutionKeys,

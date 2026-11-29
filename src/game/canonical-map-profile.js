@@ -1,23 +1,9 @@
 import { canonicalMapMigrationReadiness } from './map-parity.js'
-import { MAP_COORDINATE_SPACES } from './map-evidence.js'
+import { MAP_COORDINATE_SPACES, mapEvidenceWorldPoint } from './map-evidence.js'
 import {
   ZH_ROM_CANONICAL_CITY_SET,
   normalizeZhRomCityName,
 } from './original-data.js'
-import { WORLD_SCALE } from './world.js'
-
-function toWorldPoint(record){
-  if(record.space===MAP_COORDINATE_SPACES.world.id){
-    return Object.freeze({x:Math.round(record.x),y:Math.round(record.y)})
-  }
-  if(record.space===MAP_COORDINATE_SPACES.logical.id){
-    return Object.freeze({
-      x:Math.round(record.x*WORLD_SCALE),
-      y:Math.round(record.y*WORLD_SCALE),
-    })
-  }
-  throw new Error(`Unsupported canonical coordinate space: ${record.space}`)
-}
 
 function cityIdFor(name){
   const index=ZH_ROM_CANONICAL_CITY_SET.indexOf(normalizeZhRomCityName(name))
@@ -63,7 +49,7 @@ export function buildCanonicalRuntimeMap(evidence){
 
   const cities=ZH_ROM_CANONICAL_CITY_SET.map((name)=>{
     const coordinate=coordinateByName.get(name)
-    const point=toWorldPoint(coordinate)
+    const point=mapEvidenceWorldPoint(coordinate)
     const id=nameToId.get(name)
     return Object.freeze({
       id,
@@ -81,7 +67,7 @@ export function buildCanonicalRuntimeMap(evidence){
   })
 
   const villages=Object.freeze(report.verifiedVillages.map((record,index)=>{
-    const point=toWorldPoint(record)
+    const point=mapEvidenceWorldPoint(record)
     return Object.freeze({
       id:`village-${String(index+1).padStart(2,'0')}`,
       x:point.x,

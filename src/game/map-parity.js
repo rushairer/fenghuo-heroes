@@ -46,7 +46,8 @@ export function canonicalMapMigrationReadiness(evidence=CANONICAL_MAP_EVIDENCE) 
 
   const cityCoordinatesComplete=
     coordinateNames.size===ZH_ROM_CANONICAL_CITY_SET.length&&
-    report.duplicateCoordinateNames.length===0
+    report.duplicateCoordinateNames.length===0&&
+    report.duplicateProjectedCityKeys.length===0
   const cityNamesResolved=unresolvedAfterEvidence.length===0&&report.duplicateNameResolutionKeys.length===0
   const villageCoordinatesVerified=report.villageCoverageVerified
   const routeNetworkVerified=report.routeNetworkVerified

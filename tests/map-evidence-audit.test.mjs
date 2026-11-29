@@ -65,3 +65,42 @@ test('legacy ownership records remain visible as compatibility diagnostics but n
   assert.equal(audit.legacyOwnership189.missingCities.length,40)
   assert.match(audit.legacyOwnership189.note,/scenario ownership comes from scenario evidence/)
 })
+
+test('distinct cities collapsing onto one integer world point block migration',()=>{
+  const bundle=completeCanonicalMapEvidence()
+  bundle.cityCoordinates[1]={...bundle.cityCoordinates[1],x:0.4,y:0.4,space:'world-640x448'}
+  const audit=auditCanonicalEvidenceBundle(bundle)
+  assert.equal(audit.verified.cityCoordinates,40)
+  assert.equal(audit.geometryReady,false)
+  assert.deepEqual(audit.duplicateProjectedCityKeys,['0:0'])
+  assert.ok(audit.blockers.includes('duplicate-projected-city-points'))
+})
+
+test('mixed-space village duplicates cannot certify coverage',()=>{
+  const bundle=completeCanonicalMapEvidence()
+  bundle.villages.push({...bundle.villages[0],x:24,y:28,space:'world-640x448',frameRef:'frame#same-village'})
+  bundle.villageCoverage.itemCount=2
+  const audit=auditCanonicalEvidenceBundle(bundle)
+  assert.equal(audit.geometryReady,false)
+  assert.deepEqual(audit.duplicateVillageKeys,['24:28'])
+  assert.ok(audit.blockers.includes('duplicate-villages'))
+})
+
+test('fractional evidence that rounds beyond the world canvas cannot activate',()=>{
+  const bundle=completeCanonicalMapEvidence()
+  bundle.cityCoordinates[0]={...bundle.cityCoordinates[0],x:319.9,y:223.9}
+  const audit=auditCanonicalEvidenceBundle(bundle)
+  assert.equal(audit.geometryReady,false)
+  assert.ok(audit.invalidCityCoordinates[0].errors.includes('projected-coordinate-out-of-range'))
+  const villages=completeCanonicalMapEvidence()
+  villages.villages[0]={...villages.villages[0],x:639.9,y:447.9,space:'world-640x448'}
+  assert.equal(auditCanonicalEvidenceBundle(villages).coverage.villages,false)
+})
+
+test('distinct adjacent integer world points remain independently admissible',()=>{
+  const bundle=completeCanonicalMapEvidence()
+  bundle.cityCoordinates[1]={...bundle.cityCoordinates[1],x:0.6,y:0,space:'world-640x448'}
+  const audit=auditCanonicalEvidenceBundle(bundle)
+  assert.equal(audit.geometryReady,true)
+  assert.deepEqual(audit.duplicateProjectedCityKeys,[])
+})

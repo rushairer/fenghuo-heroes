@@ -13,6 +13,9 @@ if(report.duplicateSourceIds.length){
 if(report.duplicateCoordinateNames.length){
   failures.push(`duplicate canonical city coordinates: ${report.duplicateCoordinateNames.join(', ')}`)
 }
+if(report.duplicateProjectedCityKeys.length){
+  failures.push(`distinct cities share projected world coordinates: ${report.duplicateProjectedCityKeys.join(', ')}`)
+}
 if(report.duplicateRouteKeys.length){
   failures.push(`duplicate canonical routes: ${report.duplicateRouteKeys.join(', ')}`)
 }

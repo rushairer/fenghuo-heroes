@@ -412,3 +412,7 @@ Production named-roster composition now supports integer allocations including t
 ### Canonical route endpoint reachability
 - [x] Canonical cursor uses domain world bounds and exact city hits take precedence over nearby markers. A during route editing explicitly adds a unique nearest city/village endpoint within one existing route step, with B undo and C confirmation. Test the production scene through actual empty-city occupation rather than constructing a route only in the domain test.
 - [ ] Measure original cursor grid, landmark contact and input mapping. The A shortcut and exact endpoint are engineering conventions, not calibrated original controls. Canonical data and production activation remain blocked.
+
+### Canonical landmark projection integrity
+- [x] Share rounded world-coordinate projection at evidence admission and runtime construction. Reject source points that round outside the exclusive world bounds; block distinct cities or duplicate villages that collapse to one runtime coordinate even across evidence spaces. The audit and CI expose projected city conflicts before compilation or activation.
+- [ ] Record and resolve actual target-edition coordinates; no source observations or default map activation changed. This is a runtime representability constraint, not a claim that original markers cannot overlap.

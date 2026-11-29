@@ -247,3 +247,7 @@ Compiled canonical cities already carry 640×448 world-space coordinates and now
 ## Canonical cursor and route reachability
 
 Canonical geometry can place a marker within the scaffold's legacy eight-unit cursor margin or off its route lattice. The canonical cursor now uses the existing domain world bounds; exact city hit testing prefers the nearest marker. During route editing A can append a unique nearest city/village within one existing route step, so an exact arrival can be expressed without bypassing route validation or settlement. The scaffold remains unchanged. This is an engineering affordance, not measured original navigation; activation evidence remains required.
+
+## Projected landmark integrity
+
+Evidence admission now shares the runtime's integer world projection. A source point that rounds beyond the exclusive world bounds is invalid. Distinct city identities that project to the same integer point block geometry readiness; village coverage also rejects duplicate projected points, including mixed logical/world observations. The audit reports projected city coordinate keys and CI rejects them. Do not silently shift or delete observed coordinates to satisfy these engineering constraints; if target captures show a real overlap, calibrate its selection/arrival semantics before activation. No actual map evidence is introduced here.
