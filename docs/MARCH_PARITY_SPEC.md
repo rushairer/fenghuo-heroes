@@ -320,3 +320,9 @@ Production named-roster composition now supports integer allocations including t
 
 - Production march composition now supports 1/10/100-day adjustment steps for the existing 0–999 day provision input. HK manual pp.24–25 confirms the daily ration formula; Chinese player report https://zhidao.baidu.com/question/589166069091354725.html describes a 999-day supply. This corroborates reachability, not the original shortcut mapping or exact maximum. The existing engineering cap is unchanged.
 - The current troop/officer ration and live city stock still determine the actual debit. A route confirmation rejects a changed officer selection or insufficient grain instead of silently submitting a different composition. No new original ration rounding or starvation effects are claimed.
+
+
+### Named-officer garrison constraint
+
+- [x] Chinese-edition community play report (2011-03-02, https://www.ptt.cc/bbs/Old-Games/M.1299062635.A.D94.html) describes leaving at least one officer to guard a city. Enforce this at named dispatch against verified city placement, including officers already deployed. In the provisional map, prevent exhausting the known faction roster without inferring a city's actual garrison. Show the limit in the production picker; a rejected dispatch does not consume troops, supplies, funds or army IDs.
+- [ ] Verify exact governor/ruler eligibility and the city-local rule in original Chinese-edition frames. The scaffold faction-wide guard and picker behavior are engineering approximations, not measured original controls. Existing troop and anonymous legacy constraints remain separate.

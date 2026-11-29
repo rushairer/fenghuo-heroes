@@ -150,3 +150,8 @@ clean-room implementation rather than restoring archived prototypes.
 - Keep deterministic QA at `field-battle-formation`,
   `field-battle-formation-review`, `siege-formation`,
   `siege-formation-review`. All use ephemeral QA storage.
+
+
+## Named march garrison guard
+
+- A Chinese-edition player report describes keeping one officer in a city. Apply a minimum one remaining named officer when verified city placement exists. With scaffold placement, prevent exhausting the known faction roster only; do not claim city-local assignments. The anonymous legacy path is unchanged. Revalidate at dispatch before any debit.

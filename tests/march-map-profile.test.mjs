@@ -42,6 +42,10 @@ function canonicalMarchStore(){
     scenarioStartStateFactory:canonical189TestScenarioFactory(),
   })
   store.newGame({scenarioYear:189,humanFactions:['cao']})
+  // Synthetic test-only second officer, so the source retains a guard.
+  const city=Object.values(store.state.cities).find(city=>city.owner==='cao')
+  city.officers=[...city.officers,{name:'曹仁',role:'officer'}]
+  city.officerCount=city.officers.length
   store.finishCurrentTurn()
   return {store,profile}
 }

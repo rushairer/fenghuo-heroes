@@ -313,3 +313,8 @@ community report https://www.ptt.cc/bbs/Old-Games/M.1298730665.A.ED3.html
 suggests testing rates around 45 for governance penalties. It does not prove
 exact amounts, timing within the month, or general thresholds. Runtime marks
 seasonal milestones as blocked, never as applied income.
+
+
+### Officer garrison — community observation
+
+Chinese-edition PTT play report (2011-03-02): https://www.ptt.cc/bbs/Old-Games/M.1299062635.A.D94.html describes a restriction requiring one officer to remain guarding a city. This is a community workflow observation, not a verified original frame or a rule for governor/ruler eligibility. The runtime applies a city-local named-officer guard when placement is verified; the scaffold only prevents exhausting its known faction roster. No troop minimum, governor rule or capture effect is inferred.

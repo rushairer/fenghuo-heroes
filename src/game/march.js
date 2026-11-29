@@ -80,6 +80,18 @@ export function deployedOfficerNames(store, faction = store?.humanFaction) {
   return names
 }
 
+// Chinese-edition player report (PTT, 2011-03-02): one officer must
+// remain to guard a city. Verified placement permits a city-local check.
+// The scaffold can only prevent exhausting the known faction roster; it
+// cannot prove the identity or number of officers remaining in a city.
+export function marchOfficerLimit(store,cityId){
+  const roster=openingOfficerListForCity(store,cityId)
+  if(!roster.cityAssignmentVerified&&!roster.rows.length)return null
+  const deployed=deployedOfficerNames(store,roster.factionId)
+  const stationed=new Set(roster.rows.map(row=>row.name).filter(name=>!deployed.has(name)))
+  return Math.max(0,stationed.size-1)
+}
+
 // Read-only lookup: never allocate a ledger or consume/reset an army ID.
 export function readArmies(store){
   return Array.isArray(store?.state?.armies)?store.state.armies:[]
@@ -211,6 +223,12 @@ export function queueMarch(store, {
     if(displaced)throw new Error(roster.cityAssignmentVerified
       ?`${displaced}不在目前的出發城駐守。`
       :`${displaced}不屬於本勢力的暫定開局武將名冊。`)
+  }
+  const officerLimit=marchOfficerLimit(store,from)
+  if(names.length&&officerLimit!==null&&names.length>officerLimit){
+    throw new Error(roster.cityAssignmentVerified
+      ?'出陣須至少留一名武將守城。'
+      :'暫定名冊須至少留一名未出陣武將。')
   }
   // Officer-only marching is reported in both Chinese and Japanese play records.
   // Do not extend the anonymous legacy army path to this case.

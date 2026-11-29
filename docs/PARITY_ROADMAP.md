@@ -363,3 +363,9 @@ Production named-roster composition now supports integer allocations including t
 ### Annual tax calendar milestone (HK manual pp.20–21)
 - [x] Represent April gold income and October rice harvest as explicitly blocked/unapplied milestones on strategic month entry, without resource mutation; report only on the final human turn and roll back the log on failed persistence.
 - [ ] Execute actual annual tax settlement after controlled Chinese-edition observations; see the sample matrix in docs/TAX_RATE_PARITY_V1.md. The 45 governance threshold is a community lead only, not a calibrated rule.
+
+
+### Named-officer garrison constraint
+
+- [x] Chinese-edition community play report (2011-03-02, https://www.ptt.cc/bbs/Old-Games/M.1299062635.A.D94.html) describes leaving at least one officer to guard a city. Enforce this at named dispatch against verified city placement, including officers already deployed. In the provisional map, prevent exhausting the known faction roster without inferring a city's actual garrison. Show the limit in the production picker; a rejected dispatch does not consume troops, supplies, funds or army IDs.
+- [ ] Verify exact governor/ruler eligibility and the city-local rule in original Chinese-edition frames. The scaffold faction-wide guard and picker behavior are engineering approximations, not measured original controls. Existing troop and anonymous legacy constraints remain separate.

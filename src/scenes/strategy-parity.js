@@ -3,7 +3,7 @@ import { FACTION_BY_ID } from '../game/data.js'
 import { mdButton } from '../game/input.js'
 import { openingOfficerListForCity } from '../game/officer-roster.js'
 import { drawStrategyPanel } from '../game/ui-art.js'
-import { dailyFoodFor, deployedOfficerNames, queueMarch, rerouteArmy } from '../game/march.js'
+import { dailyFoodFor, deployedOfficerNames, marchOfficerLimit, queueMarch, rerouteArmy } from '../game/march.js'
 import { foodForDays, maxFoodDaysForStock } from '../game/parity.js'
 import { cityWorldPoint } from '../game/world.js'
 import { MARCH_RUNTIME_PROJECTION } from '../game/march-runtime-projection.js'
@@ -92,7 +92,7 @@ export class StrategyScene extends MarchStrategyScene {
     this.marchFoodDayStep = 1
     const available = this.availableOfficerNames()
     this.officerCursor = 0
-    this.selectedOfficerNames = available.length ? [available[0]] : []
+    this.selectedOfficerNames = available.length && marchOfficerLimit(this.app.store,cityId)!==0 ? [available[0]] : []
     const count = this.officerCount()
     const daily = dailyFoodFor(this.marchTroops, count)
     this.marchFoodDays = Math.min(
@@ -185,6 +185,13 @@ export class StrategyScene extends MarchStrategyScene {
         this.app.audio.alert()
         return
       }
+      const limit=marchOfficerLimit(this.app.store,this.marchFrom)
+      if(limit!==null&&this.selectedOfficerNames.length>limit){
+        this.message='出陣須留一名武將；請重新選擇。'
+        this.view='message'
+        this.app.audio.alert()
+        return
+      }
       this.beginNewMarchRoute()
     }
   }
@@ -224,7 +231,14 @@ export class StrategyScene extends MarchStrategyScene {
       }
       this.selectedOfficerNames.splice(index, 1)
     } else {
-      this.selectedOfficerNames.push(name)
+      const limit=marchOfficerLimit(this.app.store,this.marchFrom)
+      if(limit===1&&this.selectedOfficerNames.length===1){
+        // A two-officer garrison still permits selecting either officer.
+        this.selectedOfficerNames=[name]
+      }else if(limit!==null&&this.selectedOfficerNames.length>=limit){
+        this.app.audio.alert()
+        return
+      }else this.selectedOfficerNames.push(name)
     }
 
     const city = this.app.store.state.cities[this.marchFrom]
@@ -335,7 +349,7 @@ export class StrategyScene extends MarchStrategyScene {
     drawStrategyPanel(r,62, 27, 196, 151, '#000', '#9b6514')
     r.text(`${city?.name ?? ''} 出陣`, 160, 36, 11, '#efd27d', 'center', 'top', SERIF, '700')
     const rows = [
-      { label:'武將', value:`${count}人` },
+      { label:'武將', value:`${this.selectedOfficerNames.length}人` },
       { label:'兵力', value:this.composeFocus===1?`${this.marchTroops}（±${this.marchTroopStep??100}）`:this.marchTroops },
       { label:'軍資金', value:this.composeFocus===2?`${this.marchGold}（±${this.marchGoldStep??1}）`:this.marchGold },
       { label:'兵糧日數', value:this.composeFocus===3?`${this.marchFoodDays}日（±${this.marchFoodDayStep??1}）`:`${this.marchFoodDays}日` },
@@ -361,7 +375,8 @@ export class StrategyScene extends MarchStrategyScene {
     const start = Math.max(0, Math.min(maxStart, this.officerCursor - 3))
     drawStrategyPanel(r,68, 26, 184, 153, '#000', '#9b6514')
     r.text('出陣武將', 160, 35, 11, '#efd27d', 'center', 'top', SERIF, '700')
-    r.text(`已選 ${this.selectedOfficerNames.length} 人`, 160, 49, 6, '#9f947b', 'center')
+    const limit=marchOfficerLimit(this.app.store,this.marchFrom)
+    r.text(`已選 ${this.selectedOfficerNames.length} 人`+(limit===null?'':` / 上限 ${limit}`), 160, 49, 6, '#9f947b', 'center')
     available.slice(start, start + visibleCount).forEach((name, row) => {
       const index = start + row
       const focused = index === this.officerCursor
