@@ -376,17 +376,18 @@ function canReturnOfficerOnlyArmy(store,army,{allowCargo=false}={}){
     Array.isArray(other.officerNames)&&other.officerNames.some(name=>names.includes(name)))
 }
 
-// Returning cargo to the unchanged home treasury is a conservation projection,
-// not a measured original-game settlement. Keep the existing scaffold no-cargo
-// return unchanged and require verified runtime city placement for this slice.
-function tryReturnOfficerCargo(store,army){
+// Returning an officer and any remaining cargo to the unchanged home treasury
+// is a conservation projection, not a measured original-game settlement.
+// Canonical arrivals share the same guards even when both balances reach zero.
+// The legacy scaffold no-cargo return is separate.
+function tryReturnCanonicalOfficer(store,army){
   const state=store.state
   if(!store.mapProfile?.canonical||
     !['scenarioOwnershipStatus','scenarioEconomyStatus','scenarioOfficerPlacementStatus']
       .every(key=>String(state[key]??'').startsWith('source-backed-')))return false
   const validBalance=value=>Number.isSafeInteger(value)&&value>=0
   if(!validBalance(army.gold)||!validBalance(army.food)||
-    (army.gold===0&&army.food===0)||army.officerCount!==1||
+    army.officerCount!==1||
     !canReturnOfficerOnlyArmy(store,army,{allowCargo:true}))return false
   const city=state.cities[army.from]
   const name=army.officerNames[0]
@@ -408,7 +409,9 @@ function tryReturnOfficerCargo(store,army){
   if(!validBalance(city.gold)||!validBalance(city.food)||
     !validBalance(city.gold+army.gold)||!validBalance(city.food+army.food))return false
   // Copy-on-write lets both march persistence wrappers restore city records.
-  state.cities={...state.cities,[army.from]:{...city,gold:city.gold+army.gold,food:city.food+army.food}}
+  if(army.gold!==0||army.food!==0){
+    state.cities={...state.cities,[army.from]:{...city,gold:city.gold+army.gold,food:city.food+army.food}}
+  }
   return true
 }
 
@@ -524,7 +527,9 @@ export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executio
     army.starving = starvingDays > 0
     if (army.routeIndex >= army.route.length - 1) {
       army.status = 'waiting'
-      if(canReturnOfficerOnlyArmy(store,army)){
+      // Only the legacy scaffold may use the old immediate no-cargo return.
+      // Canonical contact is assessed after every army's movement window.
+      if(!store.mapProfile?.canonical&&canReturnOfficerOnlyArmy(store,army)){
         army.status='returned'
         returned.add(army)
       }
@@ -545,12 +550,13 @@ export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executio
   for(const event of events){
     if(event.steps===0||event.status!=='waiting')continue
     const army=moving.find(item=>item.id===event.armyId)
-    if(tryReturnOfficerCargo(store,army)){
+    if(tryReturnCanonicalOfficer(store,army)){
       army.status='returned'
       event.status=army.status
       event.returnedCityId=army.from
       returned.add(army)
-      store.addLog(`${store.mapProfile.cityById[army.from].name} 歸城，軍資金與兵糧入庫。`)
+      const cityName=store.mapProfile.cityById[army.from].name
+      store.addLog(army.gold||army.food?`${cityName} 歸城，軍資金與兵糧入庫。`:`${cityName} 歸城。`)
       continue
     }
     const occupiedCityId=tryOccupyEmptyCity(store,army)

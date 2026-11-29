@@ -340,3 +340,9 @@ Production named-roster composition now supports integer allocations including t
 ### Canonical exact endpoint input
 
 In canonical route editing only, A explicitly appends the unique nearest city/village marker within one existing route step. Equal-distance targets or an already-exact marker are inert. B removes that node, C still commits the reviewed route through the existing transaction, and the final node consumes the existing projected movement time. This bridges off-lattice landmark positions to the narrow arrival/supply workflows without claiming original input or timing parity; no new city, village, movement or settlement evidence is inferred.
+
+
+### Canonical zero-balance home return integrity
+
+- [x] Canonical officer-only home arrivals now use one guarded settlement path after all march movement, including arrivals whose provisions are exactly exhausted. Zero remaining cargo no longer bypasses the source-backed scenario, unique endpoint, single non-ruler officer, roster uniqueness, competing army, recurring assignment or safe-balance guards. Preserve city records when no cargo is transferred; retain blocked armies at the endpoint. The legacy scaffold no-cargo return remains unchanged. Both persistence paths keep rollback coverage.
+- [ ] Positive troop return, other-owned-city relocation, starvation consequences and exact Chinese-edition arrival/contact rules remain uncalibrated. This is a consistency fix for the existing conservative projection, not a new original-game rule or a canonical activation change.

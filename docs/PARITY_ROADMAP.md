@@ -420,3 +420,9 @@ Production named-roster composition now supports integer allocations including t
 ### City / village endpoint identity integrity
 - [x] Reject cross-type collisions after world-space projection. A route node contains coordinates only; allowing a city and a village to occupy the same node could confuse occupation/return and village supply. Audit and CI report the conflicting coordinate; the geometry gate blocks activation without modifying observations. Adjacent distinct integer endpoints remain valid.
 - [ ] If original captures show coincident markers, measure the original selection and arrival semantics before supporting them. This constraint protects the current engineering model, not a claim about original map geometry. No original evidence or default activation changed.
+
+
+### Canonical zero-balance home return integrity
+
+- [x] Canonical officer-only home arrivals now use one guarded settlement path after all march movement, including arrivals whose provisions are exactly exhausted. Zero remaining cargo no longer bypasses the source-backed scenario, unique endpoint, single non-ruler officer, roster uniqueness, competing army, recurring assignment or safe-balance guards. Preserve city records when no cargo is transferred; retain blocked armies at the endpoint. The legacy scaffold no-cargo return remains unchanged. Both persistence paths keep rollback coverage.
+- [ ] Positive troop return, other-owned-city relocation, starvation consequences and exact Chinese-edition arrival/contact rules remain uncalibrated. This is a consistency fix for the existing conservative projection, not a new original-game rule or a canonical activation change.

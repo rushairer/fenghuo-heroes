@@ -233,3 +233,65 @@ test('canonical route marker shortcut refuses equal-distance targets and preserv
   assert.equal(alerts,1)
   assert.deepEqual(scene.marchRoute,[{x:8,y:8}])
 })
+
+test('canonical home return with exactly exhausted provisions releases the officer without changing the treasury',()=>{
+  const f=setup(),id=f.source.id,days=2*MARCH_RUNTIME_PROJECTION.routeNodeDays
+  const army=queueMarch(f.store,{from:id,route:homeLoop(f),troops:0,food:days,gold:0,officerNames:['關羽']})
+  const cities=f.store.state.cities
+  advanceMarchArmies(f.store,days)
+  assert.equal(army.status,'returned')
+  assert.equal(army.food,0)
+  assert.equal(army.lastTurnStarvingDays,0)
+  assert.equal(f.store.state.cities,cities)
+  assert.deepEqual(f.store.state.armies,[])
+  assert.deepEqual(stationedOfficerListForCity(f.store,id).rows.map(row=>row.name).sort(),['張飛','關羽'].sort())
+})
+
+test('zero-balance canonical home return cannot bypass contact, roster or assignment guards',()=>{
+  for(const kind of ['stationary','moving','assignment','duplicate','unverified']){
+    const f=setup(),id=f.source.id,days=2*MARCH_RUNTIME_PROJECTION.routeNodeDays
+    const army=queueMarch(f.store,{from:id,route:homeLoop(f),troops:0,food:days,gold:0,officerNames:['關羽']})
+    const [home,away]=homeLoop(f)
+    if(kind==='stationary'){
+      f.store.state.armies.push({id:'army-contested',faction:'cao',...home,status:'waiting',officerNames:[]})
+    }
+    if(kind==='moving'){
+      f.store.state.armies.push({...army,id:'army-contested',faction:'cao',...away,route:[away,home],
+        routeIndex:0,status:'marching',officerNames:[],officerCount:0,food:0,gold:0})
+    }
+    if(kind==='assignment')f.store.state.cities[id].domesticPlans={develop:{owner:'liu',officerName:'關羽'}}
+    if(kind==='duplicate'){
+      const other=f.store.state.cities[f.target.id]
+      other.officers=[{name:'關羽',role:'officer'}]
+      other.officerCount=1
+    }
+    if(kind==='unverified')f.store.state.scenarioEconomyStatus='unverified'
+    const before=structuredClone(f.store.state.cities)
+    advanceMarchArmies(f.store,days)
+    assert.equal(army.status,'waiting',kind)
+    assert.equal(army.food,0,kind)
+    assert.ok(f.store.state.armies.includes(army),kind)
+    assert.deepEqual(f.store.state.cities,before,kind)
+    assert.ok(!stationedOfficerListForCity(f.store,id).rows.some(row=>row.name==='關羽'),kind)
+  }
+})
+
+test('canonical zero-balance return rolls back and retries in both persistence paths',()=>{
+  for(const monthly of [false,true]){
+    const f=setup(),id=f.source.id,days=2*MARCH_RUNTIME_PROJECTION.routeNodeDays
+    const army=queueMarch(f.store,{from:id,route:homeLoop(f),troops:0,food:days,gold:0,officerNames:['關羽']})
+    const before=structuredClone(f.store.state),ledger=f.store.state.armies,raw=f.storage.raw
+    const step=()=>monthly?f.store.finishCurrentTurn():advanceMarchArmies(f.store,days)
+    f.storage.fail=true
+    assert.throws(step,/storage failure/)
+    assert.deepEqual(f.store.state,before)
+    assert.equal(f.store.state.armies,ledger)
+    assert.equal(f.store.state.armies[0],army)
+    assert.equal(f.storage.raw,raw)
+    f.storage.fail=false
+    step()
+    assert.equal(army.status,'returned')
+    assert.deepEqual(f.store.state.armies,[])
+    assert.deepEqual(f.store.state.cities,before.cities)
+  }
+})
