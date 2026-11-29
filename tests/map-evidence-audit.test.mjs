@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { auditCanonicalEvidenceBundle } from '../src/game/map-evidence-audit.js'
+import { buildCanonicalRuntimeMap } from '../src/game/canonical-map-profile.js'
 import { createCanonicalEvidenceTemplate } from '../src/game/map-evidence-template.js'
 import { completeCanonicalMapEvidence } from './fixtures/canonical-map-evidence.mjs'
 
@@ -103,4 +104,37 @@ test('distinct adjacent integer world points remain independently admissible',()
   const audit=auditCanonicalEvidenceBundle(bundle)
   assert.equal(audit.geometryReady,true)
   assert.deepEqual(audit.duplicateProjectedCityKeys,[])
+})
+
+
+test('city and village projecting to the same endpoint cannot activate',()=>{
+  const bundle=completeCanonicalMapEvidence()
+  bundle.villages[0]={...bundle.villages[0],x:0.4,y:0.4,space:'world-640x448'}
+  const audit=auditCanonicalEvidenceBundle(bundle)
+  assert.equal(audit.verified.cityCoordinates,40)
+  assert.equal(audit.verified.villages,1)
+  assert.equal(audit.coverage.villages,false)
+  assert.equal(audit.geometryReady,false)
+  assert.deepEqual(audit.overlappingCityVillageKeys,['0:0'])
+  assert.ok(audit.blockers.includes('overlapping-city-village-points'))
+  assert.throws(()=>buildCanonicalRuntimeMap(bundle),/geometry evidence is incomplete/)
+})
+
+test('adjacent city and village endpoints remain independently reachable',()=>{
+  const bundle=completeCanonicalMapEvidence()
+  bundle.villages[0]={...bundle.villages[0],x:0.6,y:0,space:'world-640x448'}
+  const audit=auditCanonicalEvidenceBundle(bundle)
+  assert.equal(audit.geometryReady,true)
+  assert.deepEqual(audit.overlappingCityVillageKeys,[])
+  const profile=buildCanonicalRuntimeMap(bundle)
+  assert.deepEqual([profile.cities[0].x,profile.cities[0].y],[0,0])
+  assert.deepEqual([profile.villages[0].x,profile.villages[0].y],[1,0])
+})
+
+test('unverified overlapping village is not promoted to a verified conflict',()=>{
+  const bundle=completeCanonicalMapEvidence()
+  bundle.villages.push({...bundle.villages[0],x:0,y:0,verified:false})
+  const audit=auditCanonicalEvidenceBundle(bundle)
+  assert.deepEqual(audit.overlappingCityVillageKeys,[])
+  assert.equal(audit.geometryReady,true)
 })

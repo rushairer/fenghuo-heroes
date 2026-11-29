@@ -43,6 +43,7 @@ export function auditCanonicalEvidenceBundle(bundle={}){
   if(report.duplicateProjectedCityKeys.length)blockers.push('duplicate-projected-city-points')
   if(report.duplicateRouteKeys.length)blockers.push('duplicate-routes')
   if(report.duplicateVillageKeys.length)blockers.push('duplicate-villages')
+  if(report.overlappingCityVillageKeys.length)blockers.push('overlapping-city-village-points')
   if(report.duplicateNameResolutionKeys.length)blockers.push('duplicate-name-resolutions')
   if(!readiness.cityCoordinatesComplete)blockers.push('city-coordinates-incomplete')
   if(!readiness.cityNamesResolved)blockers.push('city-name-variants-unresolved')
@@ -65,6 +66,7 @@ export function auditCanonicalEvidenceBundle(bundle={}){
     duplicateProjectedCityKeys:report.duplicateProjectedCityKeys,
     duplicateRouteKeys:report.duplicateRouteKeys,
     duplicateVillageKeys:report.duplicateVillageKeys,
+    overlappingCityVillageKeys:report.overlappingCityVillageKeys,
     duplicateNameResolutionKeys:report.duplicateNameResolutionKeys,
     verified:Object.freeze({
       cityCoordinates:report.validCityCoordinateCount,

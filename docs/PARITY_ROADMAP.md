@@ -416,3 +416,7 @@ Production named-roster composition now supports integer allocations including t
 ### Canonical landmark projection integrity
 - [x] Share rounded world-coordinate projection at evidence admission and runtime construction. Reject source points that round outside the exclusive world bounds; block distinct cities or duplicate villages that collapse to one runtime coordinate even across evidence spaces. The audit and CI expose projected city conflicts before compilation or activation.
 - [ ] Record and resolve actual target-edition coordinates; no source observations or default map activation changed. This is a runtime representability constraint, not a claim that original markers cannot overlap.
+
+### City / village endpoint identity integrity
+- [x] Reject cross-type collisions after world-space projection. A route node contains coordinates only; allowing a city and a village to occupy the same node could confuse occupation/return and village supply. Audit and CI report the conflicting coordinate; the geometry gate blocks activation without modifying observations. Adjacent distinct integer endpoints remain valid.
+- [ ] If original captures show coincident markers, measure the original selection and arrival semantics before supporting them. This constraint protects the current engineering model, not a claim about original map geometry. No original evidence or default activation changed.

@@ -143,6 +143,9 @@ export function validateCanonicalMapEvidence(evidence={}){
   const duplicateProjectedCityKeys=[...projectedCities]
     .filter(([,names])=>names.size>1).map(([key])=>key)
   const villageKeys=verifiedVillages.map(projectedKey)
+  // Routes store a point, not a landmark type. An overlapping village could
+  // otherwise satisfy both a city arrival and a supply-location check.
+  const overlappingCityVillageKeys=[...new Set(villageKeys)].filter((key)=>projectedCities.has(key))
   const duplicateVillageKeys=[...new Set(villageKeys)]
     .filter((key)=>villageKeys.filter((item)=>item===key).length>1)
   const duplicateOwnershipCities=[...new Set(verifiedOwnership.map((record)=>normalizeZhRomCityName(record.city)))]
@@ -162,7 +165,8 @@ export function validateCanonicalMapEvidence(evidence={}){
     Number.isInteger(evidence.villageCoverage?.itemCount)&&
     evidence.villageCoverage.itemCount>0&&
     evidence.villageCoverage.itemCount===verifiedVillages.length&&
-    duplicateVillageKeys.length===0
+    duplicateVillageKeys.length===0&&
+    overlappingCityVillageKeys.length===0
   )
   const routeNetworkVerified=Boolean(
     sourceBackedVerification(evidence.routeNetworkCoverage,sources)&&
@@ -182,6 +186,7 @@ export function validateCanonicalMapEvidence(evidence={}){
     duplicateCoordinateNames:Object.freeze(duplicateCoordinateNames),
     duplicateProjectedCityKeys:Object.freeze(duplicateProjectedCityKeys),
     duplicateVillageKeys:Object.freeze(duplicateVillageKeys),
+    overlappingCityVillageKeys:Object.freeze(overlappingCityVillageKeys),
     duplicateOwnershipCities:Object.freeze(duplicateOwnershipCities),
     duplicateRouteKeys:Object.freeze(duplicateRouteKeys),
     duplicateNameResolutionKeys:Object.freeze(duplicateNameResolutionKeys),

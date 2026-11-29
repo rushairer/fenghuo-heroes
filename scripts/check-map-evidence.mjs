@@ -22,6 +22,9 @@ if(report.duplicateRouteKeys.length){
 if(report.duplicateVillageKeys.length){
   failures.push(`duplicate canonical villages: ${report.duplicateVillageKeys.join(', ')}`)
 }
+if(report.overlappingCityVillageKeys.length){
+  failures.push(`cities and villages share projected world coordinates: ${report.overlappingCityVillageKeys.join(', ')}`)
+}
 if(report.duplicateNameResolutionKeys.length){
   failures.push(`duplicate name resolutions: ${report.duplicateNameResolutionKeys.join(', ')}`)
 }
