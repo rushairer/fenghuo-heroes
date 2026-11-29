@@ -369,3 +369,7 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] Chinese-edition community play report (2011-03-02, https://www.ptt.cc/bbs/Old-Games/M.1299062635.A.D94.html) describes leaving at least one officer to guard a city. Enforce this at named dispatch against verified city placement, including officers already deployed. In the provisional map, prevent exhausting the known faction roster without inferring a city's actual garrison. Show the limit in the production picker; a rejected dispatch does not consume troops, supplies, funds or army IDs.
 - [ ] Verify exact governor/ruler eligibility and the city-local rule in original Chinese-edition frames. The scaffold faction-wide guard and picker behavior are engineering approximations, not measured original controls. Existing troop and anonymous legacy constraints remain separate.
+
+### Recurring configuration removal
+- [x] Reopen an existing plan with a management screen; explicitly confirm removal even with no funds or no eligible officer. Validate the reviewed snapshot and phase/category/ownership; preserve other plans and rollback failed saves. This is engineering lifecycle completion for configured-unapplied plans, not a calibrated original release action.
+- [ ] Confirm original release controls and eligibility and implement actual recurring execution/occupation only with target-edition evidence.

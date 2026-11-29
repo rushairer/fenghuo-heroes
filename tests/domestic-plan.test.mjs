@@ -98,3 +98,57 @@ test('defense update rejects deployed officers and rolls back a failed save',()=
   assert.throws(()=>store.setDomesticPlan({...d,gold:8}),/write failed/)
   assert.deepEqual(store.state,before)
 })
+
+test('clear a reviewed recurring plan with no funds, retaining other plans and resources after reload',()=>{
+  const {store,storage}=fixture()
+  const plan=store.setDomesticPlan(draft(store))
+  const welfare=store.setDomesticPlan(draft(store,'welfare',3))
+  store.state.cities.xuchang.gold=0
+  const before=structuredClone(store.state)
+  assert.deepEqual(store.clearDomesticPlan('xuchang','develop',plan),plan)
+  delete before.cities.xuchang.domesticPlans.develop
+  assert.deepEqual(store.state,before)
+  const loaded=new GameStore(storage)
+  assert.equal(loaded.load(),true)
+  assert.equal(domesticPlanForCity(loaded,'xuchang','develop'),null)
+  assert.deepEqual(domesticPlanForCity(loaded,'xuchang','welfare'),welfare)
+  assert.deepEqual(loaded.state.cities.xuchang,before.cities.xuchang)
+})
+
+test('stale cancellation, other category, foreign city, and pending conflict are rejected atomically',()=>{
+  const {store}=fixture()
+  const old=store.setDomesticPlan(draft(store))
+  const current=store.setDomesticPlan(draft(store,'develop',3))
+  let before=structuredClone(store.state)
+  assert.throws(()=>store.clearDomesticPlan('xuchang','develop',old),/已變更/)
+  assert.deepEqual(store.state,before)
+  store.state.inspectionCategories.cao='military'
+  before=structuredClone(store.state)
+  assert.throws(()=>store.clearDomesticPlan('xuchang','develop',current))
+  assert.deepEqual(store.state,before)
+  store.state.inspectionCategories.cao='domestic'
+  store.state.cities.xuchang.owner='liu'
+  before=structuredClone(store.state)
+  assert.throws(()=>store.clearDomesticPlan('xuchang','develop',current))
+  assert.deepEqual(store.state,before)
+  store.state.cities.xuchang.owner='cao'
+  store.pendingConflict={kind:'field'}
+  before=structuredClone(store.state)
+  assert.throws(()=>store.clearDomesticPlan('xuchang','develop',current))
+  assert.deepEqual(store.state,before)
+})
+
+test('removing the final defense configuration removes the empty ledger; failed save restores it',()=>{
+  const {store,fail}=fixture('military')
+  const plan=store.setDomesticPlan(draft(store,'defense'))
+  const ledger=store.state.cities.xuchang.domesticPlans
+  const before=structuredClone(store.state)
+  fail()
+  assert.throws(()=>store.clearDomesticPlan('xuchang','defense',plan),/write failed/)
+  assert.equal(store.state.cities.xuchang.domesticPlans,ledger)
+  assert.deepEqual(store.state,before)
+  const other=fixture('military').store
+  const otherPlan=other.setDomesticPlan(draft(other,'defense'))
+  other.clearDomesticPlan('xuchang','defense',otherPlan)
+  assert.equal(Object.hasOwn(other.state.cities.xuchang,'domesticPlans'),false)
+})

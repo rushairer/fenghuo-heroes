@@ -3,7 +3,7 @@ import { assertRuntimeMapProfile } from './map-profile-validation.js'
 import { ORIGINAL_189_RULERS } from './original-data.js'
 import { defaultScenarioStartStateFactory } from './scenario-start-state.js'
 import { isTaxRate, taxSettlementForMonth } from './tax-parity.js'
-import { domesticPlanCategory } from './domestic-plan.js'
+import { domesticPlanCategory, domesticPlanForCity } from './domestic-plan.js'
 import { openingOfficerListForCity } from './officer-roster.js'
 import { inspectionActionDraftStatus, inspectionActionDraftSummary } from './inspection-action-draft.js'
 import { executeMarchTurn } from './march.js'
@@ -185,6 +185,35 @@ export class GameStore {
       throw error
     }
     return plan
+  }
+  // Removing an unapplied configuration is not an original-game settlement.
+  // The reviewed snapshot prevents deleting a different, newly edited plan.
+  clearDomesticPlan(cityId,commandId,expected){
+    this.assertState()
+    const category=domesticPlanCategory(commandId)
+    if(this.pendingConflict||!category||this.mode!=='inspection'||this.inspectionCategoryForActive()!==category){
+      throw new Error('只可在相應的內政或軍備視察月解除每月委任。')
+    }
+    const city=this.state.cities[cityId]
+    if(!Object.hasOwn(this.mapProfile.cityById,cityId)||!city||city.owner!==this.humanFaction){
+      throw new Error('只能解除本國城池的委任。')
+    }
+    const current=domesticPlanForCity(this,cityId,commandId)
+    if(!current||!expected||['owner','officerName','gold','evidence','status'].some(key=>current[key]!==expected[key])){
+      throw new Error('委任已變更，請重新查看。')
+    }
+    const previous=city.domesticPlans
+    const next={...previous}
+    delete next[commandId]
+    try{
+      if(Object.keys(next).length)city.domesticPlans=next
+      else delete city.domesticPlans
+      this.save()
+    }catch(error){
+      city.domesticPlans=previous
+      throw error
+    }
+    return current
   }
   setTaxRate(cityId,rate){
     this.assertState()

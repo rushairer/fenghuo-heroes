@@ -236,3 +236,18 @@ The manual describes recurring monthly development and welfare with an assigned 
 
 ### Recurring defense configuration (HK manual pp.22–23)
 Defense may continue each month, like development and welfare. The military menu now opens the shared officer/budget draft and stores a separate configured-unapplied defense plan, preserving the legacy domesticPlans save key. Only the military inspection category may commit defense; development and welfare still require domestic. The actor/budget input is a provisional reuse of the existing configuration flow, not a measured defense screen. Actual settlement, affordability over time, officer exclusivity and defense effects remain blocked. QA: inspection-defense.
+
+### Recurring configuration removal (engineering lifecycle)
+
+Reopening an existing unapplied plan shows the saved officer and budget. C
+edits; A opens a separate removal confirmation; B leaves the plan unchanged.
+Removal is possible even when the treasury is empty or the assigned officer
+is no longer eligible. The store rechecks category, ownership, conflict state
+and the reviewed plan snapshot; a failed save restores the old ledger.
+Only the chosen configuration is removed, not other assignments or resources.
+This closes the configuration lifecycle, not a measured original release
+command or its key mapping. Officer occupation and monthly execution remain
+blocked pending target-edition evidence. The Japanese play log
+https://saitamat.blog.fc2.com/blog-entry-378.html describes exclusive ongoing
+development/welfare duties but does not establish Chinese-edition removal
+controls or exact release/settlement order.

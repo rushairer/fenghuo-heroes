@@ -9,7 +9,7 @@ import { inspectionActionDraftStatus, inspectionActionDraftSummary, inspectionDr
 import { inspectionTransferDraftSummary, newInspectionTransferDraft, transitionInspectionTransferDraft } from '../game/inspection-transfer-draft.js'
 import { newRecruitmentDraft, recruitmentDraftStatus, transitionRecruitmentDraft } from '../game/recruitment-draft.js'
 import { adjustTaxRate } from '../game/tax-parity.js'
-import { isDomesticPlanCommand } from '../game/domestic-plan.js'
+import { domesticPlanForCity, isDomesticPlanCommand } from '../game/domestic-plan.js'
 import { PRESENTATION_HILL_CLUSTERS, PRESENTATION_MOUNTAIN_RANGES } from '../game/strategy-map-presentation.js'
 import { drawStrategyPanel, drawStrategyTextWindow } from '../game/ui-art.js'
 import { TRANSPORT_LOAD_OPTIONS, transportEligibleDestinations, transportLoadStatus, transportSourceStatus, transportTargetStatus } from '../game/transport-parity.js'
@@ -193,9 +193,12 @@ export class StrategyScene{
       this.app.audio.confirm()
     }
   }
-  beginInspectionActionDraft(commandId){
+  beginInspectionActionDraft(commandId,{editExisting=false}={}){
     try{
-      this.actionDraft=newInspectionActionDraft(this.app.store,this.targetCity,commandId)
+      const previous=domesticPlanForCity(this.app.store,this.targetCity,commandId)
+      this.actionDraft=previous&&!editExisting
+        ?Object.freeze({cityId:this.targetCity,commandId,phase:'manage',previous})
+        :newInspectionActionDraft(this.app.store,this.targetCity,commandId)
       this.view='action-draft'
       this.app.audio.confirm()
     }catch(error){
@@ -208,6 +211,35 @@ export class StrategyScene{
   }
   updateActionDraft(button){
     if(!this.actionDraft){this.view='commands';return}
+    const d=this.actionDraft
+    if(d.phase==='manage'||d.phase==='cancel-plan'){
+      if(button==='B'){
+        if(d.phase==='cancel-plan')this.actionDraft=Object.freeze({...d,phase:'manage'})
+        else{this.actionDraft=null;this.view='commands'}
+        this.app.audio.cancel()
+      }else if(d.phase==='manage'&&button==='A'){
+        this.actionDraft=Object.freeze({...d,phase:'cancel-plan'})
+        this.app.audio.confirm()
+      }else if(d.phase==='manage'&&button==='C'){
+        this.beginInspectionActionDraft(d.commandId,{editExisting:true})
+      }else if(d.phase==='cancel-plan'&&button==='C'){
+        try{
+          this.app.store.clearDomesticPlan(d.cityId,d.commandId,d.previous)
+          this.actionDraft=null
+          this.message='已解除每月委任。未扣金、未套用效果。'
+          this.messageReturnView='commands'
+          this.view='message'
+          this.app.audio.confirm()
+        }catch(error){
+          this.message=error instanceof Error?error.message:'解除委任失敗。'
+          this.messageReturnView='commands'
+          this.actionDraft=null
+          this.view='message'
+          this.app.audio.alert()
+        }
+      }
+      return
+    }
     const gold=this.app.store.state.cities[this.actionDraft.cityId]?.gold
     let result
     try{
@@ -552,7 +584,18 @@ export class StrategyScene{
   drawActionDraft(){
     const d=this.actionDraft
     if(!d)return
-    const r=this.app.r,cmd=inspectionDraftCommand(d.commandId),actor=d.candidates[d.officerIndex]
+    const r=this.app.r,cmd=inspectionDraftCommand(d.commandId)
+    if(d.phase==='manage'||d.phase==='cancel-plan'){
+      drawStrategyPanel(r,47,25,226,175,'#000','#9b6514')
+      r.text((this.cityById(d.cityId)?.name??'')+' · '+cmd.label,160,36,11,'#efd27d','center','top',SERIF,'700')
+      r.text(d.phase==='cancel-plan'?'確認解除每月委任？':'現有每月委任',160,70,10,COLORS.cyan,'center')
+      r.text('執行武將：'+d.previous.officerName,160,96,8,'#e5d4ac','center')
+      r.text('每月預算：'+d.previous.gold,160,115,8,'#e5d4ac','center')
+      r.text('尚未執行，不涉及資源結算',160,143,7,'#bfa681','center')
+      r.text(d.phase==='cancel-plan'?'C 確認解除　B 返回':'C 修改　A 解除　B 返回',160,185,7,'#a69b86','center')
+      return
+    }
+    const actor=d.candidates[d.officerIndex]
     const role=cmd.officerRole==='target-non-ruler'?'教育對象':'執行武將'
     drawStrategyPanel(r,47,25,226,175,'#000','#9b6514')
     r.text((this.cityById(d.cityId)?.name??'')+' · '+cmd.label,160,36,11,'#efd27d','center','top',SERIF,'700')
