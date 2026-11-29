@@ -13,3 +13,13 @@ export function clampTaxRate(value) {
 export function adjustTaxRate(value,delta) {
   return clampTaxRate(clampTaxRate(value)+delta)
 }
+
+// HK manual pp.20–21 confirms the months, not the intra-month timing or amount.
+const TAX_SETTLEMENT_MILESTONES=Object.freeze({
+  4:Object.freeze({month:4,resource:'gold',status:'blocked-unverified-formula',applied:false}),
+  10:Object.freeze({month:10,resource:'food',status:'blocked-unverified-formula',applied:false}),
+})
+
+export function taxSettlementForMonth(month){
+  return Number.isInteger(month)?TAX_SETTLEMENT_MILESTONES[month]??null:null
+}

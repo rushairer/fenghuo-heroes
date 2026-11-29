@@ -2,7 +2,7 @@ import { FACTION_BY_ID, MAP_PROFILE } from './data.js'
 import { assertRuntimeMapProfile } from './map-profile-validation.js'
 import { ORIGINAL_189_RULERS } from './original-data.js'
 import { defaultScenarioStartStateFactory } from './scenario-start-state.js'
-import { isTaxRate } from './tax-parity.js'
+import { isTaxRate, taxSettlementForMonth } from './tax-parity.js'
 import { domesticPlanCategory } from './domestic-plan.js'
 import { openingOfficerListForCity } from './officer-roster.js'
 import { inspectionActionDraftStatus, inspectionActionDraftSummary } from './inspection-action-draft.js'
@@ -244,6 +244,7 @@ export class GameStore {
     if(this.pendingConflict)throw new Error('戰鬥尚未結束，不能推進戰略回合。')
     const previousMode=this.mode,previousFaction=this.humanFaction
     const monthAdvanced=this.isLastHumanTurn
+    let taxSettlement=null
     // Keep the existing army references alive while rolling back the scalar
     // movement fields and turn metadata on a failed browser write.
     const previous={...this.state,log:[...this.state.log]}
@@ -261,11 +262,17 @@ export class GameStore {
         this.state.month+=1
         if(this.state.month>12){this.state.month=1;this.state.year+=1}
         this.state.inspectionCategories={}
+        // Engineering observation point, not a verified original settlement instant.
+        taxSettlement=taxSettlementForMonth(this.state.month)
+        if(taxSettlement){
+          const label=taxSettlement.resource==='gold'?'金收入':'米收穫'
+          this.addLog(`${this.state.month}月${label}：結算公式尚未校準。`)
+        }
         this.addLog(`${this.state.year}年${this.state.month}月 ${this.mode==='inspection'?'視察情況':'行軍'}`)
       }
       // Movement and calendar advancement are one durable transition.
       this.save()
-      return {monthAdvanced,previousMode,previousFaction,nextFaction:this.humanFaction}
+      return {monthAdvanced,previousMode,previousFaction,nextFaction:this.humanFaction,taxSettlement}
     }catch(error){
       for(const [army,before] of armies){
         for(const key of Object.keys(army))if(!Object.hasOwn(before,key))delete army[key]

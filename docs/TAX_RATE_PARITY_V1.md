@@ -60,3 +60,30 @@ documented settlement model.
 The original project-wide inspection contract uses C as confirm and B as cancel.
 Left/right adjusts the HD editor by one percentage point. That adjustment cadence is a
 UI implementation detail; it is not claimed as a verified original-frame input rule.
+
+## Annual calendar milestone (HK manual pp.20–21)
+
+The runtime exposes read-only April gold and October food milestones through
+`taxSettlementForMonth` and reports them only when the last human turn enters
+those months. The log explicitly marks the formula uncalibrated. Failed saves
+roll back the log and calendar; loading a save does not replay the transition.
+No city gold, food or governance is changed. Month entry is an engineering
+observation point, not a verified intra-month settlement instant.
+
+### Controlled capture plan
+
+Use the same Chinese-edition save before each seasonal settlement; keep city,
+year, difficulty, population, development, agriculture, governance, officer
+roster, recurring budgets and all non-tax actions constant. Capture March→April
+and September→October at rates 0, 30, 44, 45, 46 and 99. Record pre/post city gold,
+food, governance and any separately displayed income, salaries or expenses.
+Capture intervening ordinary months as controls. Repeat at another development
+level; never infer gross receipts from net balances if expenses are unknown.
+Record edition and native frames for every sample.
+
+A 2011 Chinese player report suggests a governance threshold at 45 and gives
+example development/welfare budgets, but neither a general formula nor a
+verified threshold is established: https://www.ptt.cc/bbs/Old-Games/M.1298730665.A.ED3.html
+The candidate threshold is a test lead, not a production rule. Keep income,
+penalties and recurring assignment effects blocked until controlled evidence
+supports them.

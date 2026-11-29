@@ -359,3 +359,7 @@ Production named-roster composition now supports integer allocations including t
 ### Recurring military defense configuration (HK manual pp.22–23)
 - [x] Defense can recur monthly according to the HK manual. Reuse the officer/budget configuration draft in the military command group; persist and reopen an unapplied plan independently of development and welfare. Validate the matching category at commit.
 - [ ] Verify the actual defense actor/budget controls, settlement, exclusive officer eligibility, cancellation and defensive effects. The shared input flow is an engineering projection; no funds, defense, officers or other campaign values are changed by the plan.
+
+### Annual tax calendar milestone (HK manual pp.20–21)
+- [x] Represent April gold income and October rice harvest as explicitly blocked/unapplied milestones on strategic month entry, without resource mutation; report only on the final human turn and roll back the log on failed persistence.
+- [ ] Execute actual annual tax settlement after controlled Chinese-edition observations; see the sample matrix in docs/TAX_RATE_PARITY_V1.md. The 45 governance threshold is a community lead only, not a calibrated rule.

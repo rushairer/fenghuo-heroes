@@ -305,3 +305,11 @@ HK manual pp.20–21 indexed text explicitly describes monthly continuation usin
 
 ### Recurring defense (HK manual pp.22–23)
 The indexed HK manual explicitly states that defense may continue monthly in the same manner as development and welfare: https://segaretro.org/images/c/c3/Sangokushiretsuden_md_HK_manual.pdf.pdf . Direct scan retrieval returned HTTP 403. This confirms recurrence, not the exact actor/budget controls or numerical effect. The shared draft is an engineering projection and remains configured-unapplied.
+
+### Annual tax settlement and governance lead
+The HK manual pp.20–21 indexed text and JP retail manual establish April gold
+and October rice seasonality (see TAX_RATE_PARITY_V1.md). The 2011 Chinese
+community report https://www.ptt.cc/bbs/Old-Games/M.1298730665.A.ED3.html
+suggests testing rates around 45 for governance penalties. It does not prove
+exact amounts, timing within the month, or general thresholds. Runtime marks
+seasonal milestones as blocked, never as applied income.
