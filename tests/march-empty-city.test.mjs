@@ -125,3 +125,63 @@ test('another army at the empty-city endpoint blocks occupation without destroyi
   assert.equal(army.food,500-f.days*dailyFoodFor(0,1))
   assert.equal(f.store.state.armies.length,2)
 })
+
+function homeLoop(f){
+  return [f.route[0],f.route[1],f.route[0]]
+}
+
+test('canonical officer-only home arrival returns remaining cargo and restores availability',()=>{
+  const f=setup(),id=f.source.id
+  const before=structuredClone(f.store.state.cities[id])
+  const army=dispatch(f,homeLoop(f))
+  const days=2*MARCH_RUNTIME_PROJECTION.routeNodeDays
+  advanceMarchArmies(f.store,days)
+  assert.equal(army.status,'returned')
+  assert.equal(f.store.state.armies.length,0)
+  assert.deepEqual(f.store.state.cities[id],{...before,food:before.food-days*dailyFoodFor(0,1)})
+  assert.deepEqual(stationedOfficerListForCity(f.store,id).rows.map(row=>row.name).sort(),['張飛','關羽'].sort())
+  const loaded=new GameStore(f.storage,f.options)
+  assert.equal(loaded.load(),true)
+  assert.deepEqual(loaded.state.cities,f.store.state.cities)
+  assert.deepEqual(loaded.state.armies,[])
+})
+
+test('contested, reassigned and overflowing home arrivals preserve carried resources',()=>{
+  for(const kind of ['contested','owner','overflow','assignment']){
+    const f=setup(),id=f.source.id,army=dispatch(f,homeLoop(f))
+    if(kind==='contested'){
+      const point=f.route[0]
+      f.store.state.armies.push({id:'army-contested',faction:'cao',...point,status:'waiting',officerNames:[]})
+    }
+    if(kind==='owner')f.store.state.cities[id].owner='cao'
+    if(kind==='overflow')f.store.state.cities[id].gold=Number.MAX_SAFE_INTEGER
+    if(kind==='assignment')f.store.state.cities[id].domesticPlans={develop:{owner:'liu',officerName:'關羽'}}
+    const before=structuredClone(f.store.state.cities[id])
+    advanceMarchArmies(f.store,2*MARCH_RUNTIME_PROJECTION.routeNodeDays)
+    assert.equal(army.status,'waiting',kind)
+    assert.equal(army.gold,123,kind)
+    assert.equal(army.food,500-2*MARCH_RUNTIME_PROJECTION.routeNodeDays,kind)
+    assert.deepEqual(f.store.state.cities[id],before,kind)
+    assert.ok(f.store.state.armies.includes(army),kind)
+  }
+})
+
+test('home cargo settlement is atomic for both monthly and standalone persistence',()=>{
+  for(const monthly of [false,true]){
+    const f=setup(),army=dispatch(f,homeLoop(f)),id=f.source.id
+    const before=structuredClone(f.store.state),cities=f.store.state.cities,raw=f.storage.raw
+    const days=2*MARCH_RUNTIME_PROJECTION.routeNodeDays
+    const step=()=>monthly?f.store.finishCurrentTurn():advanceMarchArmies(f.store,days)
+    f.storage.fail=true
+    assert.throws(step,/storage failure/)
+    assert.deepEqual(f.store.state,before)
+    assert.equal(f.store.state.cities,cities)
+    assert.equal(f.store.state.armies[0],army)
+    assert.equal(f.storage.raw,raw)
+    f.storage.fail=false
+    step()
+    assert.equal(f.store.state.cities[id].gold,before.cities[id].gold+123)
+    assert.equal(f.store.state.cities[id].food,before.cities[id].food+500-days)
+    assert.equal(f.store.state.armies.length,0)
+  }
+})

@@ -388,3 +388,8 @@ Production named-roster composition now supports integer allocations including t
 - [x] Align the isolated empty-city test scenario's Liu ownership with its actual named-officer assignments; keep the shared synthetic fixtures and production evidence unchanged. Add a contested arrival resource-conservation regression.
 - [x] Mark canonical compiled city coordinates as world-space and avoid applying the legacy logical-to-world multiplier a second time. This protects map navigation, march endpoints and city contact near the world edge; scaffold coordinates retain their existing conversion.
 - [ ] Direct target captures and canonical activation remain blocked; no original geometry is inferred from this engineering fix.
+
+### Narrow home cargo return (engineering conservation projection)
+
+- [x] On a source-backed canonical scenario only, a newly completed, unique and uncontested exact-home endpoint can release one named non-ruler officer with zero troops and return remaining carried gold/rice to the still-owned departure city. The roster remains unchanged. Reject invalid/overflowing balances, duplicate officers, shared endpoints and active recurring assignments; preserve cargo in waiting armies when blocked. Both persistence paths restore original city and army references on failed writes. Scaffold and existing no-cargo return behavior remain unchanged.
+- [ ] Direct Chinese-edition cargo-return amounts, timing, officer health/experience, positive troop return and other-city arrival are not calibrated. This is a conservative ledger closure, not original-game proof or a reason to enable the canonical gates.

@@ -359,8 +359,8 @@ function assertMarchExecutionReady(army){
 // returning to its home city. Only close the no-cargo, no-soldier case here.
 // Resource delivery, other-city relocation, health and experience remain
 // uncalibrated. Exact endpoint matching is an engineering projection.
-function canReturnOfficerOnlyArmy(store,army){
-  if(army.troops!==0||army.food!==0||army.gold!==0)return false
+function canReturnOfficerOnlyArmy(store,army,{allowCargo=false}={}){
+  if(army.troops!==0||(!allowCargo&&(army.food!==0||army.gold!==0)))return false
   const city=store.mapProfile?.cityById?.[army.from]
   const runtime=store.state.cities?.[army.from]
   if(!city||runtime?.owner!==army.faction)return false
@@ -374,6 +374,42 @@ function canReturnOfficerOnlyArmy(store,army){
   if(!names.every(name=>typeof name==='string'&&allowed.has(name)))return false
   return !readArmies(store).some(other=>other!==army&&other.faction===army.faction&&
     Array.isArray(other.officerNames)&&other.officerNames.some(name=>names.includes(name)))
+}
+
+// Returning cargo to the unchanged home treasury is a conservation projection,
+// not a measured original-game settlement. Keep the existing scaffold no-cargo
+// return unchanged and require verified runtime city placement for this slice.
+function tryReturnOfficerCargo(store,army){
+  const state=store.state
+  if(!store.mapProfile?.canonical||
+    !['scenarioOwnershipStatus','scenarioEconomyStatus','scenarioOfficerPlacementStatus']
+      .every(key=>String(state[key]??'').startsWith('source-backed-')))return false
+  const validBalance=value=>Number.isSafeInteger(value)&&value>=0
+  if(!validBalance(army.gold)||!validBalance(army.food)||
+    (army.gold===0&&army.food===0)||army.officerCount!==1||
+    !canReturnOfficerOnlyArmy(store,army,{allowCargo:true}))return false
+  const city=state.cities[army.from]
+  const name=army.officerNames[0]
+  if(!Array.isArray(city.officers)||city.officerCount!==city.officers.length||
+    !city.officers.some(row=>row?.name===name&&row.role==='officer')||
+    !openingOfficerListForCity(store,army.from).cityAssignmentVerified)return false
+  if(Object.values(state.cities).flatMap(city=>Array.isArray(city.officers)?city.officers:[])
+    .filter(row=>(typeof row==='string'?row:row?.name)===name).length!==1)return false
+  if(store.mapProfile.cities.filter(c=>{
+    const point=cityWorldPoint(c)
+    return point.x===army.x&&point.y===army.y
+  }).length!==1)return false
+  // Do not settle an endpoint shared by another unit; do not implicitly
+  // release ongoing assignments or decide how to handle contested cargo.
+  if(readArmies(store).some(other=>other!==army&&((other.x===army.x&&other.y===army.y)||
+    (Array.isArray(other.officerNames)&&other.officerNames.includes(name)))))return false
+  if(Object.values(state.cities).some(city=>city.owner===army.faction&&
+    Object.values(city.domesticPlans??{}).some(plan=>plan?.owner===army.faction&&plan.officerName===name)))return false
+  if(!validBalance(city.gold)||!validBalance(city.food)||
+    !validBalance(city.gold+army.gold)||!validBalance(city.food+army.food))return false
+  // Copy-on-write lets both march persistence wrappers restore city records.
+  state.cities={...state.cities,[army.from]:{...city,gold:city.gold+army.gold,food:city.food+army.food}}
+  return true
 }
 
 // Cross-edition play reports establish occupation of empty cities and delivery
@@ -509,6 +545,14 @@ export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executio
   for(const event of events){
     if(event.steps===0||event.status!=='waiting')continue
     const army=moving.find(item=>item.id===event.armyId)
+    if(tryReturnOfficerCargo(store,army)){
+      army.status='returned'
+      event.status=army.status
+      event.returnedCityId=army.from
+      returned.add(army)
+      store.addLog(`${store.mapProfile.cityById[army.from].name} 歸城，軍資金與兵糧入庫。`)
+      continue
+    }
     const occupiedCityId=tryOccupyEmptyCity(store,army)
     if(!occupiedCityId)continue
     army.status='occupied'
