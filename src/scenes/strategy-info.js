@@ -2,6 +2,7 @@ import { COLORS, SERIF } from '../game/constants.js'
 import { drawStrategyPanel } from '../game/ui-art.js'
 import { FACTION_BY_ID } from '../game/data.js'
 import { readArmies } from '../game/march.js'
+import { readTransports } from '../game/transport-runtime.js'
 import { TARGET_INSPECTION_PALETTE, drawTargetArmyFlag, drawTargetHillCluster, drawTargetInspectionFort, drawTargetMapCursor, drawTargetMountainRange, drawVectorVillage } from '../game/map-art.js'
 import { openingOfficerRows } from '../game/officer-roster.js'
 import { createTerrainGrain, drawTerrainEtching, drawTerrainGrain, drawTerrainMottle } from '../game/terrain-art.js'
@@ -152,6 +153,16 @@ export class StrategyScene extends ParityStrategyScene {
       if(!isVisibleInView(village,camera,viewHeight,16,viewScale))continue
       const p=projectToView(village,camera,viewScale)
       drawVectorVillage(r,p.x,p.y,mapFirst?calibration.village.inspectionScale:calibration.village.standardScale,TARGET_INSPECTION_PALETTE)
+    }
+
+    // Provisional distinct cargo marker; original sprite remains unmeasured.
+    for(const unit of readTransports(this.app.store)){
+      if(!isVisibleInView(unit,camera,viewHeight,12,viewScale))continue
+      const p=projectToView(unit,camera,viewScale)
+      r.fillRect(p.x-4,p.y-4,8,6,'#46331e')
+      r.fillRect(p.x-3,p.y-3,6,4,FACTION_BY_ID[unit.faction]?.color??'#d1b27a')
+      r.strokeRect(p.x-4,p.y-4,8,6,unit.status==='held'?'#ffb36b':'#f0d7a0',.7)
+      r.fillRect(p.x-3,p.y+2,2,2,'#221b15');r.fillRect(p.x+1,p.y+2,2,2,'#221b15')
     }
 
     for(const army of readArmies(this.app.store)){

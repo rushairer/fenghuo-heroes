@@ -265,3 +265,7 @@ at review/commit, ignore plans whose owner no longer matches the city, and
 allow legacy overlapping configurations to load and be cleared or reassigned.
 Education targets, marching, and other command families are unchanged.
 No monthly cost, officer attributes or original action timing is inferred.
+
+### Narrow canonical transport runtime
+
+The HK manual pp.20–21 and Japanese play log (2023-05-27) confirm own-city cargo and fixed choices. For source-backed canonical campaigns with a verified direct city connection, the engineering runtime now debits cargo at dispatch and stores a distinct transport entity. Bounded straight-line interpolation and two nodes per day are provisional and are not original path/clock measurements. Intact delivery happens at the final endpoint on an uncontested even-month window. Any opposing army at the beginning or end of the window, changed endpoint ownership or overflowing destination balance holds the cargo; no capture is settled. Scaffold and unsupported connections still use the existing no-debit preview. Exact original interception/arrival timing, geometry, marker and loot destination remain blocked.

@@ -1,6 +1,7 @@
 import { WORLD_H, WORLD_W } from './world.js'
 import { FACTION_BY_ID } from './data.js'
 import { armyIdentityErrors } from './army-identity.js'
+import { transportLedgerErrors } from './transport-runtime.js'
 import { isDomesticPlanCommand, validDomesticPlan } from './domestic-plan.js'
 
 // Validation precedes assigning an untrusted browser save to GameStore.
@@ -73,7 +74,7 @@ export function validateSavedGameState(state,mapProfile){
     }
   }
 
-  errors.push(...armyIdentityErrors(state.armies))
+  errors.push(...armyIdentityErrors(state.armies),...transportLedgerErrors(state,mapProfile))
   if(state.nextArmyId!=null&&!count(state.nextArmyId,1,Number.MAX_SAFE_INTEGER)){
     errors.push('invalid-next-army-id')
   }

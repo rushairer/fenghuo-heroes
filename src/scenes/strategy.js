@@ -12,6 +12,7 @@ import { adjustTaxRate } from '../game/tax-parity.js'
 import { domesticPlanForCity, isDomesticPlanCommand } from '../game/domestic-plan.js'
 import { PRESENTATION_HILL_CLUSTERS, PRESENTATION_MOUNTAIN_RANGES } from '../game/strategy-map-presentation.js'
 import { drawStrategyPanel, drawStrategyTextWindow } from '../game/ui-art.js'
+import { dispatchTransport, transportRuntimeReady } from '../game/transport-runtime.js'
 import { TRANSPORT_LOAD_OPTIONS, transportEligibleDestinations, transportLoadStatus, transportSourceStatus, transportTargetStatus } from '../game/transport-parity.js'
 import { MAP_VIEW_H, MAP_VIEW_W, cameraFor, cityWorldPoint, isVisible, toScreen } from '../game/world.js'
 import { drawWorldRiver } from '../game/world-art.js'
@@ -475,7 +476,16 @@ export class StrategyScene{
     }
     const from=this.cityById(this.transportSource)?.name??this.transportSource
     const to=this.cityById(this.transportDestination)?.name??this.transportDestination
-    this.message=`運輸預覽：${from} → ${to}，${option.label}。運輸尚未執行，不扣除資源。`
+    if(transportRuntimeReady(this.app.store,this.transportSource,this.transportDestination)){
+      try{
+        dispatchTransport(this.app.store,{from:this.transportSource,to:this.transportDestination,loadId:option.id})
+        this.message=`運輸已出發：${from} → ${to}，${option.label}。（暫定行軍投影）`
+      }catch(error){
+        this.transportHint=error.message
+        this.app.audio.alert()
+        return
+      }
+    }else this.message=`運輸預覽：${from} → ${to}，${option.label}。運輸尚未執行，不扣除資源。`
     this.messageReturnView='commands'
     this.transportSource=null
     this.transportDestination=null

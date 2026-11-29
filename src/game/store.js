@@ -7,6 +7,7 @@ import { domesticPlanCategory, domesticPlanForCity } from './domestic-plan.js'
 import { openingOfficerListForCity } from './officer-roster.js'
 import { inspectionActionDraftStatus, inspectionActionDraftSummary } from './inspection-action-draft.js'
 import { executeMarchTurn } from './march.js'
+import { advanceTransportWindow } from './transport-runtime.js'
 import { assertSavedGameState } from './save-validation.js'
 import { WORLD_H, WORLD_W, cityWorldPoint } from './world.js'
 
@@ -284,8 +285,11 @@ export class GameStore {
         this.addLog(`${this.state.year}年${this.state.month}月：輪到 ${this.humanFaction}。`)
       }else{
         if(previousMode==='march'){
+          const armiesAtStart=(this.state.armies??[]).map(army=>({faction:army.faction}))
           const events=executeMarchTurn(this)
           if(events.length)this.addLog(`行軍部隊移動：${events.length}隊。`)
+          const deliveries=advanceTransportWindow(this,{armiesAtStart})
+          for(const delivery of deliveries)this.addLog(`運輸抵達：${this.mapProfile.cityById[delivery.to].name} 金${delivery.gold} 米${delivery.food}。`)
         }
         this.state.activeHumanIndex=0
         this.state.month+=1
