@@ -82,8 +82,8 @@ export function openingOfficerListForCity(store, cityId) {
   })
 }
 
-// The opening assignment is evidence, not a live garrison roster. Keep it
-// intact for provenance while excluding named officers already on the map.
+// The scenario ledger seeds city assignments; the runtime copy can change
+// through a supported relocation. Exclude named officers already on the map.
 // A scaffold faction roster cannot prove which officers are in a given city.
 export function stationedOfficerListForCity(store, cityId) {
   const opening=openingOfficerListForCity(store,cityId)

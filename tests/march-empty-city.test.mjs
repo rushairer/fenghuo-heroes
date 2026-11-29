@@ -1,0 +1,103 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { GameStore } from '../src/game/store.js'
+import { buildCanonicalRuntimeMap } from '../src/game/canonical-map-profile.js'
+import { advanceMarchArmies, queueMarch, dailyFoodFor } from '../src/game/march.js'
+import { stationedOfficerListForCity } from '../src/game/officer-roster.js'
+import { cityWorldPoint } from '../src/game/world.js'
+import { MARCH_RUNTIME_PROJECTION } from '../src/game/march-runtime-projection.js'
+import { completeCanonicalMapEvidence } from './fixtures/canonical-map-evidence.mjs'
+import { canonical189TestScenarioFactory } from './fixtures/canonical-scenario-state.mjs'
+
+class Storage{
+  raw=null
+  fail=false
+  getItem(){return this.raw}
+  setItem(_key,value){if(this.fail)throw Error('storage failure');this.raw=value}
+}
+function setup(){
+  const storage=new Storage()
+  const mapProfile=buildCanonicalRuntimeMap(completeCanonicalMapEvidence())
+  const options={mapProfile,scenarioStartStateFactory:canonical189TestScenarioFactory()}
+  const store=new GameStore(storage,options)
+  store.newGame({humanFactions:['liu']})
+  store.finishCurrentTurn()
+  const source=mapProfile.cities.find(c=>store.state.cities[c.id].owner==='liu')
+  const target=mapProfile.cities.find(c=>store.state.cities[c.id].owner==='neutral')
+  Object.assign(store.state.cities[target.id],{gold:0,food:0,troops:0})
+  const end=cityWorldPoint(target),start=cityWorldPoint(source)
+  const route=[start]
+  const step=MARCH_RUNTIME_PROJECTION.routeStepWorld
+  let {x,y}=start
+  while(x!==end.x||y!==end.y){
+    x+=Math.sign(end.x-x)*Math.min(step,Math.abs(end.x-x))
+    y+=Math.sign(end.y-y)*Math.min(step,Math.abs(end.y-y))
+    route.push({x,y})
+  }
+  const days=(route.length-1)*MARCH_RUNTIME_PROJECTION.routeNodeDays
+  return {store,source,target,route,days,storage,options}
+}
+function dispatch(f,route=f.route){
+  return queueMarch(f.store,{from:f.source.id,route,troops:0,food:500,gold:123,officerNames:['關羽']})
+}
+
+test('uncontested officer-only empty-city arrival transfers remaining cargo and one real officer',()=>{
+  const f=setup(),{store,source,target,days}=f
+  const before=structuredClone(store.state.cities)
+  const army=dispatch(f)
+  advanceMarchArmies(store,days)
+  assert.equal(store.state.armies.length,0)
+  assert.equal(army.status,'occupied')
+  assert.equal(store.state.cities[target.id].owner,'liu')
+  assert.equal(store.state.cities[target.id].gold,123)
+  assert.equal(store.state.cities[target.id].food,500-days*dailyFoodFor(0,1))
+  assert.equal(store.state.cities[target.id].troops,0)
+  assert.equal(store.state.cities[source.id].gold,before[source.id].gold-123)
+  assert.equal(store.state.cities[source.id].food,before[source.id].food-500)
+  assert.deepEqual(stationedOfficerListForCity(store,target.id).rows.map(r=>r.name),['關羽'])
+  assert.deepEqual(stationedOfficerListForCity(store,source.id).rows.map(r=>r.name),['張飛'])
+  const loaded=new GameStore(f.storage,f.options)
+  assert.equal(loaded.load(),true)
+  assert.deepEqual(loaded.state.cities,store.state.cities)
+  assert.deepEqual(loaded.state.armies,[])
+})
+
+test('nonempty neutral city remains untouched; no silent overwriting of resources',()=>{
+  for(const field of ['gold','food','troops']){
+    const f=setup()
+    f.store.state.cities[f.target.id][field]=1
+    const before=structuredClone(f.store.state.cities[f.target.id])
+    const army=dispatch(f)
+    advanceMarchArmies(f.store,f.days)
+    assert.deepEqual(f.store.state.cities[f.target.id],before)
+    assert.equal(army.status,'waiting')
+    assert.equal(f.store.state.armies.length,1)
+  }
+})
+
+test('passing through an empty city does not occupy it',()=>{
+  const f=setup()
+  const end=f.route.at(-1),step=MARCH_RUNTIME_PROJECTION.routeStepWorld
+  const army=dispatch(f,[...f.route,{x:end.x+step,y:end.y}])
+  advanceMarchArmies(f.store,f.days+MARCH_RUNTIME_PROJECTION.routeNodeDays)
+  assert.equal(army.status,'waiting')
+  assert.equal(f.store.state.cities[f.target.id].owner,'neutral')
+})
+
+test('occupation and officer relocation roll back on failed save in both march entry points',()=>{
+  for(const monthly of [false,true]){
+    const f=setup(),army=dispatch(f)
+    const state=structuredClone(f.store.state),cities=f.store.state.cities,raw=f.storage.raw
+    f.storage.fail=true
+    const step=()=>monthly?f.store.finishCurrentTurn():advanceMarchArmies(f.store,f.days)
+    assert.throws(step,/storage failure/)
+    assert.deepEqual(f.store.state,state)
+    assert.equal(f.store.state.cities,cities)
+    assert.equal(f.store.state.armies[0],army)
+    assert.equal(f.storage.raw,raw)
+    f.storage.fail=false
+    step()
+    assert.equal(f.store.state.cities[f.target.id].owner,'liu')
+    assert.equal(f.store.state.armies.length,0)
+  }
+})

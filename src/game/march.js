@@ -376,6 +376,56 @@ function canReturnOfficerOnlyArmy(store,army){
     Array.isArray(other.officerNames)&&other.officerNames.some(name=>names.includes(name)))
 }
 
+// Cross-edition play reports establish occupation of empty cities and delivery
+// of carried gold/rice. Only the unambiguous officer-only, empty-ledger case is
+// enabled here; exact arrival/contact, troop allocation and capture order remain
+// uncalibrated. Do not reinterpret the coordinate-derived scaffold as empty.
+function tryOccupyEmptyCity(store,army){
+  const state=store.state
+  if(!store.mapProfile?.canonical||
+    !['scenarioOwnershipStatus','scenarioEconomyStatus','scenarioOfficerPlacementStatus']
+      .every(key=>String(state[key]??'').startsWith('source-backed-')))return null
+  if(army.troops!==0||army.officerCount!==1||!Array.isArray(army.officerNames)||
+    army.officerNames.length!==1||!Number.isSafeInteger(army.gold)||army.gold<0||
+    !Number.isSafeInteger(army.food)||army.food<0)return null
+  const name=army.officerNames[0]
+  if(typeof name!=='string'||!name.trim()||name.trim()!==name)return null
+  const matches=store.mapProfile.cities.filter(city=>{
+    const point=cityWorldPoint(city)
+    return point.x===army.x&&point.y===army.y
+  })
+  if(matches.length!==1||matches[0].id===army.from)return null
+  const id=matches[0].id
+  const source=state.cities[army.from],target=state.cities[id]
+  if(!source||source.owner!==army.faction||!Array.isArray(source.officers)||
+    source.officerCount!==source.officers.length||target?.owner!=='neutral'||
+    !Array.isArray(target.officers)||target.officers.length!==0||target.officerCount!==0||
+    target.gold!==0||target.food!==0||target.troops!==0||
+    Object.keys(target.domesticPlans??{}).length)return null
+  // Avoid ruler relocation, conflicting occupation, or implicit release of
+  // another configured duty. Wait for evidence for these cases.
+  const person=source.officers.find(row=>row?.name===name&&row.role==='officer')
+  if(!person||openingOfficerListForCity(store,army.from).rows.some(row=>row.name===name&&row.role==='君主'))return null
+  const allRows=Object.values(state.cities).flatMap(city=>Array.isArray(city.officers)?city.officers:[])
+  if(allRows.filter(row=>(typeof row==='string'?row:row?.name)===name).length!==1)return null
+  if(Object.values(state.cities).some(city=>city.owner===army.faction&&
+    Object.values(city.domesticPlans??{}).some(plan=>plan?.owner===army.faction&&plan.officerName===name)))return null
+  const others=readArmies(store).filter(other=>other!==army)
+  if(others.some(other=>(other.x===army.x&&other.y===army.y)||
+    (Array.isArray(other.officerNames)&&other.officerNames.includes(name))))return null
+  const remaining=source.officers.filter(row=>row!==person)
+  const deployed=deployedOfficerNames(store,army.faction)
+  if(!remaining.some(row=>row?.name&&!deployed.has(row.name)))return null
+  // Copy-on-write is required: both march transaction wrappers snapshot the
+  // top-level state. Never mutate the original city records/roster arrays.
+  state.cities={...state.cities,
+    [army.from]:{...source,officers:remaining,officerCount:remaining.length},
+    [id]:{...target,owner:army.faction,gold:army.gold,food:army.food,
+      officers:[person],officerCount:1},
+  }
+  return id
+}
+
 export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executionDaysPerEvenMonth) {
   store.assertState()
   if(store.pendingConflict)throw new Error('戰鬥尚未結束，不能移動其他部隊。')
@@ -452,6 +502,20 @@ export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executio
       starvingDays,
       status: army.status,
     })
+  }
+
+  // Resolve only completed, uncontested arrivals after all armies have moved.
+  // A pass-through city or a restored terminal route does not trigger capture.
+  for(const event of events){
+    if(event.steps===0||event.status!=='waiting')continue
+    const army=moving.find(item=>item.id===event.armyId)
+    const occupiedCityId=tryOccupyEmptyCity(store,army)
+    if(!occupiedCityId)continue
+    army.status='occupied'
+    event.status=army.status
+    event.occupiedCityId=occupiedCityId
+    returned.add(army)
+    store.addLog(`${store.mapProfile.cityById[occupiedCityId].name} 已佔領。`)
   }
 
   // Replace rather than splice the array so both existing transaction wrappers

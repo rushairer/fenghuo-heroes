@@ -328,3 +328,7 @@ actions. This is cross-edition observed behavior, not direct Chinese-edition
 proof of every command restriction. The runtime prevents duplicate recurring
 configuration slots (including defense as a provisional integrity constraint);
 actual action locks and execution remain unverified.
+
+
+### Empty-city occupation — corroborated workflow
+The Japanese play log (2023-05-27, https://saitamat.blog.fc2.com/blog-entry-378.html) reports dispatching officers to occupy vacant cities and using their carried money and rice as city resources. A Chinese player account https://kknews.cc/zh-tw/game/bkx9y3j.html independently describes occupation of unowned cities as part of unification; Chinese longplay BV1i4421F7cq part 15 provides a focused capture lead. Neither Chinese source establishes exact cargo amounts or arrival coordinates. Enable only a narrow zero-ledger canonical case, using remaining carried balances for conservation, not an inferred formula. No direct target frame has been measured.
