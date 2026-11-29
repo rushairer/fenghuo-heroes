@@ -95,10 +95,64 @@ export function dispatchTransport(store,{from,to,loadId}){
   }
 }
 
-// Called within the existing final-human even-month transaction. An opposing
-// army anywhere in the window conservatively holds the convoy: simultaneous
-// movement/contact timing is not calibrated. No loot is applied.
-export function advanceTransportWindow(store,{armiesAtStart=[],days=MARCH_RUNTIME_PROJECTION.executionDaysPerEvenMonth}={}){
+// The actual march window supplies before/after snapshots, including units
+// removed on arrival. Treat every traversed segment as potentially occupied
+// for the entire window: the original relative timing is still unknown.
+// Bounding rectangles deliberately over-approximate diagonal crossings.
+function sweptSegments(points){
+  if(!points.length||!points.every(validPoint))return null
+  const segments=[]
+  for(let i=0;i<points.length;i++){
+    const a=points[Math.max(0,i-1)],b=points[i]
+    segments.push({left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),
+      top:Math.min(a.y,b.y),bottom:Math.max(a.y,b.y)})
+  }
+  return segments
+}
+function intersect(a,b){
+  return a.left<=b.right&&b.left<=a.right&&a.top<=b.bottom&&b.top<=a.bottom
+}
+function armySweep(before,after){
+  if(!validPoint(before)||!validPoint(after)||before.id!==after.id||
+    before.faction!==after.faction)return null
+  if(before.status!=='marching'){
+    return before.x===after.x&&before.y===after.y?sweptSegments([before]):null
+  }
+  const route=before.route,first=before.routeIndex,last=after.routeIndex
+  if(!Array.isArray(route)||!count(first)||!count(last)||last<first||last>=route.length)return null
+  const points=route.slice(first,last+1)
+  if(!points.every(validPoint)||points[0].x!==before.x||points[0].y!==before.y||
+    points.at(-1).x!==after.x||points.at(-1).y!==after.y)return null
+  const step=MARCH_RUNTIME_PROJECTION.routeStepWorld
+  for(let i=1;i<points.length;i++){
+    const distance=Math.max(Math.abs(points[i].x-points[i-1].x),Math.abs(points[i].y-points[i-1].y))
+    if(distance===0||distance>step)return null
+  }
+  return sweptSegments(points)
+}
+
+function possibleTransportContact(unit,points,armyMovement,armies){
+  const opposing=armies.filter(army=>army?.faction!==unit.faction)
+  // Without a complete observation of the movement window, retain the old
+  // fail-closed behavior. Do not assume an unseen army stayed in one place.
+  if(!Array.isArray(armyMovement))return opposing.length>0
+  const covered=new Set(armyMovement.map(entry=>entry?.after?.id))
+  if(opposing.some(army=>!covered.has(army.id)))return true
+  const cargoSweep=sweptSegments(points)
+  if(!cargoSweep)return true
+  for(const entry of armyMovement){
+    const before=entry?.before,after=entry?.after
+    if(before?.faction===unit.faction&&after?.faction===unit.faction)continue
+    const sweep=armySweep(before,after)
+    if(!sweep||sweep.some(a=>cargoSweep.some(b=>intersect(a,b))))return true
+  }
+  return false
+}
+
+// Called within the existing final-human even-month transaction. Disjoint
+// swept paths may progress; possible contact holds the cargo without loot.
+// This is a conservative spatial filter, not a calibrated simultaneous clock.
+export function advanceTransportWindow(store,{armiesAtStart=[],armyMovement=null,days=MARCH_RUNTIME_PROJECTION.executionDaysPerEvenMonth}={}){
   const state=store.state,units=readTransports(store)
   if(!units.length)return []
   if(store.pendingConflict||store.mode!=='march'||!count(days))throw Error('無效的運輸結算時機。')
@@ -109,13 +163,16 @@ export function advanceTransportWindow(store,{armiesAtStart=[],days=MARCH_RUNTIM
   let cities=state.cities
   for(const unit of units){
     const source=cities[unit.from],target=cities[unit.to]
-    if(source.owner!==unit.faction||target.owner!==unit.faction||
-      armies.some(army=>army.faction!==unit.faction)){
+    if(source.owner!==unit.faction||target.owner!==unit.faction){
       next.push({...unit,status:'held'})
       continue
     }
     const route=transportRoute(store.mapProfile,unit.from,unit.to)
     const routeIndex=Math.min(route.length-1,unit.routeIndex+days*TRANSPORT_STEPS_PER_DAY)
+    if(possibleTransportContact(unit,route.slice(unit.routeIndex,routeIndex+1),armyMovement,armies)){
+      next.push({...unit,status:'held'})
+      continue
+    }
     const moved={...unit,...route[routeIndex],routeIndex,status:'moving'}
     if(routeIndex===route.length-1){
       if(!count(target.gold)||!count(target.food)||!count(target.gold+unit.gold)||!count(target.food+unit.food)){

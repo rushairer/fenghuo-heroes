@@ -339,3 +339,7 @@ The Chinese guide https://www.sohu.com/a/338382887_120303910 describes a special
 
 ### Transport lifecycle boundary
 HK manual pp.20–21 indexed text confirms three fixed own-territory loads; pp.24–25 confirms raiding transport units. Japanese play log https://saitamat.blog.fc2.com/blog-entry-378.html corroborates cargo amounts; Chinese guide https://www.sohu.com/a/338382887_120303910 reports overlap raiding. These do not establish path, travel rate, precise collision timing or loot recipient. The narrow canonical transport ledger uses explicit provisional movement solely for uncontested cargo conservation; no new original movement/capture rule is claimed.
+
+### Transport contact follow-up
+
+The Chinese guide https://www.sohu.com/a/338382887_120303910 reports receiving resources when a dispatched officer overlaps a foreign transport; https://zhidao.baidu.com/question/589166069091354725.html repeats the account and is not independent confirmation. It does not identify the exact recipient ledger, simultaneous timing or alliance behavior. Runtime now permits spatially disjoint convoy movement using actual march sweeps, conservatively holds potential crossings, and does not award loot. No new original-game numeric rule is claimed.

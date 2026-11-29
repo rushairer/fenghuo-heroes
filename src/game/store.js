@@ -285,10 +285,12 @@ export class GameStore {
         this.addLog(`${this.state.year}年${this.state.month}月：輪到 ${this.humanFaction}。`)
       }else{
         if(previousMode==='march'){
-          const armiesAtStart=(this.state.armies??[]).map(army=>({faction:army.faction}))
           const events=executeMarchTurn(this)
           if(events.length)this.addLog(`行軍部隊移動：${events.length}隊。`)
-          const deliveries=advanceTransportWindow(this,{armiesAtStart})
+          // Use the same snapshots as the rollback transaction. Removed
+          // arrivals still have an after-object and must be included.
+          const armyMovement=armies.map(([after,before])=>({before,after}))
+          const deliveries=advanceTransportWindow(this,{armyMovement})
           for(const delivery of deliveries)this.addLog(`運輸抵達：${this.mapProfile.cityById[delivery.to].name} 金${delivery.gold} 米${delivery.food}。`)
         }
         this.state.activeHumanIndex=0

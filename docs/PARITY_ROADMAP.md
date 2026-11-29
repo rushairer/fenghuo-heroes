@@ -398,3 +398,8 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] Dispatch the three documented fixed cargo choices between directly connected owned canonical cities, atomically debit the source and retain a separate persistent transport ledger. Show provisional cargo markers and credit intact cargo only on completed uncontested routes. The final human's even-month transaction advances transports; save failure restores all ledgers and calendar. Legacy/scaffold transport remains a no-debit preview.
 - [ ] Verify original transport path, movement rate and timing, simultaneous encounters, destination ownership changes, allied status and captured cargo recipient. Straight bounded interpolation and two route nodes/day are explicit engineering projections; any opposing army in the movement window conservatively holds cargo instead of fabricating a capture. Canonical activation remains blocked.
+
+### Transport spatial contact guard
+
+- [x] Replace the global opposing-army freeze with a conservative swept-path guard in the existing final-human movement transaction. Use actual before/after march snapshots, including removed arrivals. Disjoint paths permit delivery; potential crossing or overlap retains cargo at its previous position without loot, and malformed or missing movement observations fail closed.
+- [ ] Measure synchronous original movement and exact same-cell interception timing, alliance exceptions, cargo recipient and transfer quantities. Segment bounding rectangles deliberately over-approximate contact across the entire window; they are not the original game's collision rule. Canonical activation remains blocked.

@@ -4,7 +4,7 @@ import { GameStore } from '../src/game/store.js'
 import { buildCanonicalRuntimeMap } from '../src/game/canonical-map-profile.js'
 import { completeCanonicalMapEvidence } from './fixtures/canonical-map-evidence.mjs'
 import { canonical189TestScenarioFactory,completeCanonicalScenarioEvidence } from './fixtures/canonical-scenario-state.mjs'
-import { dispatchTransport,readTransports,transportRuntimeReady } from '../src/game/transport-runtime.js'
+import { dispatchTransport,readTransports,transportRuntimeReady,transportRoute } from '../src/game/transport-runtime.js'
 
 class MemoryStorage{
   raw=null
@@ -79,4 +79,60 @@ test('legacy scaffold remains preview-only and corrupt cargo fails save loading'
   const bad=JSON.parse(storage.raw);bad.transports[0].gold=1
   storage.raw=JSON.stringify(bad)
   assert.equal(new GameStore(storage,options).load(),false)
+})
+
+function enemyArmy(points,status='waiting'){
+  return {id:'army-1',faction:'liu',...points[0],route:points,routeIndex:0,
+    status,troops:100,food:100,gold:0,officerCount:1,officerNames:[]}
+}
+
+test('distant opposing army no longer freezes a disjoint convoy',()=>{
+  const {store,from,to}=fixture()
+  dispatchTransport(store,{from,to,loadId:'gold'})
+  store.finishCurrentTurn()
+  store.state.armies=[enemyArmy([{x:640,y:448}])]
+  store.finishCurrentTurn()
+  assert.equal(readTransports(store).length,0)
+  assert.equal(store.state.cities[to].gold,30000)
+})
+
+test('stationary opposing army on the route holds cargo without awarding loot',()=>{
+  const {store,from,to}=fixture()
+  const unit=dispatchTransport(store,{from,to,loadId:'both'})
+  store.finishCurrentTurn()
+  const point=transportRoute(store.mapProfile,from,to)[1]
+  const enemy=enemyArmy([point])
+  store.state.armies=[enemy]
+  store.finishCurrentTurn()
+  assert.deepEqual(readTransports(store),[{...unit,status:'held'}])
+  assert.equal(enemy.gold,0)
+  assert.equal(enemy.food,100)
+  assert.equal(store.state.cities[to].gold,20000)
+})
+
+test('enemy passing through the convoy path blocks delivery even when both endpoints are disjoint',()=>{
+  const {store,from,to}=fixture()
+  const unit=dispatchTransport(store,{from,to,loadId:'gold'})
+  store.finishCurrentTurn()
+  // The synthetic route begins at (0,0) and passes through (8,8).
+  const enemy=enemyArmy([{x:0,y:8},{x:8,y:8},{x:16,y:8},{x:24,y:8},{x:32,y:8}], 'marching')
+  store.state.armies=[enemy]
+  store.finishCurrentTurn()
+  assert.equal(enemy.routeIndex,4)
+  assert.deepEqual(readTransports(store),[{...unit,status:'held'}])
+  assert.equal(store.state.cities[to].gold,20000)
+  // The later window is now spatially disjoint, so the intact cargo can arrive.
+  store.finishCurrentTurn();store.finishCurrentTurn()
+  assert.equal(readTransports(store).length,0)
+  assert.equal(store.state.cities[to].gold,30000)
+})
+
+test('unknown enemy position fails closed without losing cargo',()=>{
+  const {store,from,to}=fixture()
+  const unit=dispatchTransport(store,{from,to,loadId:'food'})
+  store.finishCurrentTurn()
+  store.state.armies=[{id:'army-1',faction:'liu',status:'waiting'}]
+  store.finishCurrentTurn()
+  assert.deepEqual(readTransports(store),[{...unit,status:'held'}])
+  assert.equal(store.state.cities[to].food,20000)
 })
