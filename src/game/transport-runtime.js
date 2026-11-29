@@ -4,7 +4,8 @@ import { transportLoadOption, transportLoadStatus, transportTargetStatus } from 
 
 // Narrow engineering projection, NOT calibrated transport path or clock.
 // Only a verified canonical city connection is eligible. Never use scaffold
-// adjacency, teleport cargo, or infer an interception winner.
+// adjacency or teleport cargo. Only the narrow exact-overlap projection
+// below transfers cargo; uncertain crossings still remain held.
 export const TRANSPORT_STEPS_PER_DAY = 2
 const count=value=>Number.isSafeInteger(value)&&value>=0
 const validPoint=p=>p&&count(p.x)&&count(p.y)&&p.x<=WORLD_W&&p.y<=WORLD_H
@@ -149,8 +150,46 @@ function possibleTransportContact(unit,points,armyMovement,armies){
   return false
 }
 
+// Cross-edition reports establish that overlapping a foreign transport can
+// yield its gold/rice. The exact recipient ledger is not measured. Limit the
+// provisional conservation transfer to one stationary opposing army already
+// on an intermediate route point throughout the observed window. Never infer
+// a winner from swept rectangles, a city endpoint, or competing armies.
+function stationaryInterceptor(store,unit,route,armyMovement,armies){
+  if(unit.routeIndex===0||unit.routeIndex===route.length-1||!Array.isArray(armyMovement))return null
+  if((store.mapProfile.cities??[]).some(city=>{
+    const p=cityWorldPoint(city)
+    return p.x===unit.x&&p.y===unit.y
+  }))return null
+  const pointSweep=sweptSegments([unit])[0]
+  if(!pointSweep)return null
+  const ids=new Set()
+  let candidate=null
+  for(const entry of armyMovement){
+    const before=entry?.before,after=entry?.after
+    if(!before?.id||ids.has(before.id))return null
+    ids.add(before.id)
+    const sweep=armySweep(before,after)
+    if(!sweep)return null
+    if(!sweep.some(segment=>intersect(segment,pointSweep)))continue
+    if(candidate||before.faction===unit.faction||before.faction==='neutral'||
+      typeof before.faction!=='string'||!before.faction.trim()||
+      before.status!=='waiting'||after.status!=='waiting'||
+      before.x!==unit.x||before.y!==unit.y||
+      after.x!==unit.x||after.y!==unit.y)return null
+    const live=armies.filter(army=>army.id===after.id)
+    if(live.length!==1||live[0].faction!==after.faction||
+      live[0].status!=='waiting'||live[0].x!==unit.x||live[0].y!==unit.y)return null
+    candidate=live[0]
+  }
+  if(armies.some(army=>!ids.has(army.id)))return null
+  if(!candidate||!count(candidate.gold)||!count(candidate.food)||
+    !count(candidate.gold+unit.gold)||!count(candidate.food+unit.food))return null
+  return candidate
+}
+
 // Called within the existing final-human even-month transaction. Disjoint
-// swept paths may progress; possible contact holds the cargo without loot.
+// swept paths may progress; ambiguous contact holds cargo without loot.
 // This is a conservative spatial filter, not a calibrated simultaneous clock.
 export function advanceTransportWindow(store,{armiesAtStart=[],armyMovement=null,days=MARCH_RUNTIME_PROJECTION.executionDaysPerEvenMonth}={}){
   const state=store.state,units=readTransports(store)
@@ -161,6 +200,7 @@ export function advanceTransportWindow(store,{armiesAtStart=[],armyMovement=null
   const armies=[...armiesAtStart,...(state.armies??[])]
   const next=[],events=[]
   let cities=state.cities
+  let liveArmies=state.armies??[]
   for(const unit of units){
     const source=cities[unit.from],target=cities[unit.to]
     if(source.owner!==unit.faction||target.owner!==unit.faction){
@@ -168,6 +208,16 @@ export function advanceTransportWindow(store,{armiesAtStart=[],armyMovement=null
       continue
     }
     const route=transportRoute(store.mapProfile,unit.from,unit.to)
+    const interceptor=stationaryInterceptor(store,unit,route,armyMovement,liveArmies)
+    if(interceptor){
+      // Copy the ledger instead of mutating snapshot objects used for march
+      // observation and rollback. Later convoys see the updated balances.
+      liveArmies=liveArmies.map(army=>army===interceptor
+        ?{...army,gold:army.gold+unit.gold,food:army.food+unit.food}:army)
+      events.push({id:unit.id,status:'intercepted',armyId:interceptor.id,
+        gold:unit.gold,food:unit.food})
+      continue
+    }
     const routeIndex=Math.min(route.length-1,unit.routeIndex+days*TRANSPORT_STEPS_PER_DAY)
     if(possibleTransportContact(unit,route.slice(unit.routeIndex,routeIndex+1),armyMovement,armies)){
       next.push({...unit,status:'held'})
@@ -184,6 +234,7 @@ export function advanceTransportWindow(store,{armiesAtStart=[],armyMovement=null
     }else next.push(moved)
   }
   state.cities=cities
+  if(liveArmies!==state.armies&&events.some(event=>event.status==='intercepted'))state.armies=liveArmies
   state.transports=next
   return events
 }

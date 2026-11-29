@@ -343,3 +343,7 @@ HK manual pp.20–21 indexed text confirms three fixed own-territory loads; pp.2
 ### Transport contact follow-up
 
 The Chinese guide https://www.sohu.com/a/338382887_120303910 reports receiving resources when a dispatched officer overlaps a foreign transport; https://zhidao.baidu.com/question/589166069091354725.html repeats the account and is not independent confirmation. It does not identify the exact recipient ledger, simultaneous timing or alliance behavior. Runtime now permits spatially disjoint convoy movement using actual march sweeps, conservatively holds potential crossings, and does not award loot. No new original-game numeric rule is claimed.
+
+### Cross-edition stationary transport raid corroboration
+
+The Japanese MD trick list https://uw.netlify.app/details/md/173 describes an own marching army overlapping a foreign transport and taking gold and provisions. The Chinese guide https://www.sohu.com/a/338382887_120303910 describes the same action. These are community reports, not direct measured frames; neither establishes exact ledger destination, amounts, alliance exceptions or timing. The canonical-only stationary exact-overlap case transfers intact cargo to the unique waiting army as a conservative engineering ledger projection; uncertain sweeps continue to hold cargo. Do not claim original interception parity.

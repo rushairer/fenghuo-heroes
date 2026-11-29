@@ -136,3 +136,57 @@ test('unknown enemy position fails closed without losing cargo',()=>{
   assert.deepEqual(readTransports(store),[{...unit,status:'held'}])
   assert.equal(store.state.cities[to].food,20000)
 })
+
+function overlappingConvoyFixture(loadId='both'){
+  const context=fixture()
+  const {store,from,to}=context
+  const unit=dispatchTransport(store,{from,to,loadId})
+  store.finishCurrentTurn()
+  const point=transportRoute(store.mapProfile,from,to)[1]
+  // Synthetic already-in-transit snapshot, not an observed original frame.
+  store.state.transports=[{...unit,...point,routeIndex:1,status:'held'}]
+  store.state.armies=[enemyArmy([point])]
+  return {...context,point}
+}
+test('one stationary opposing army already overlapping an intermediate convoy point receives intact cargo once',()=>{
+  const {store,storage,options,to}=overlappingConvoyFixture()
+  store.finishCurrentTurn()
+  assert.equal(readTransports(store).length,0)
+  assert.equal(store.state.armies[0].gold,10000)
+  assert.equal(store.state.armies[0].food,10100)
+  assert.equal(store.state.cities[to].gold,20000)
+  assert.equal(store.state.cities[to].food,20000)
+  assert.equal(store.state.log.filter(line=>line.includes('運輸遭截獲')).length,1)
+  const loaded=new GameStore(storage,options)
+  assert.equal(loaded.load(),true)
+  loaded.finishCurrentTurn();loaded.finishCurrentTurn()
+  assert.equal(loaded.state.armies[0].gold,10000)
+  assert.equal(loaded.state.armies[0].food,10100)
+})
+test('competing overlap and overflowing recipient leave the cargo intact',()=>{
+  for(const reason of ['competing','overflow','escort']){
+    const {store,point,to}=overlappingConvoyFixture()
+    if(reason==='overflow')store.state.armies[0].gold=Number.MAX_SAFE_INTEGER
+    else store.state.armies.push({...enemyArmy([point]),id:'army-2',faction:reason==='escort'?'cao':'dong'})
+    const before=structuredClone(store.state.armies)
+    store.finishCurrentTurn()
+    assert.deepEqual(store.state.armies,before)
+    assert.equal(readTransports(store)[0].status,'held')
+    assert.equal(readTransports(store)[0].gold,10000)
+    assert.equal(store.state.cities[to].gold,20000)
+  }
+})
+test('failed exact-overlap settlement restores original army and convoy ledgers and can retry',()=>{
+  const {store,storage}=overlappingConvoyFixture('gold')
+  const before=structuredClone(store.state),armies=store.state.armies,units=store.state.transports,raw=storage.raw
+  storage.fail=true
+  assert.throws(()=>store.finishCurrentTurn(),/QuotaExceededError/)
+  assert.deepEqual(store.state,before)
+  assert.equal(store.state.armies,armies)
+  assert.equal(store.state.transports,units)
+  assert.equal(storage.raw,raw)
+  storage.fail=false
+  store.finishCurrentTurn()
+  assert.equal(readTransports(store).length,0)
+  assert.equal(store.state.armies[0].gold,10000)
+})

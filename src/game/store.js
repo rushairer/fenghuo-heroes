@@ -291,7 +291,10 @@ export class GameStore {
           // arrivals still have an after-object and must be included.
           const armyMovement=armies.map(([after,before])=>({before,after}))
           const deliveries=advanceTransportWindow(this,{armyMovement})
-          for(const delivery of deliveries)this.addLog(`運輸抵達：${this.mapProfile.cityById[delivery.to].name} 金${delivery.gold} 米${delivery.food}。`)
+          for(const delivery of deliveries){
+            if(delivery.status==='intercepted')this.addLog(`運輸遭截獲：${delivery.armyId} 金${delivery.gold} 米${delivery.food}（暫定結算）。`)
+            else this.addLog(`運輸抵達：${this.mapProfile.cityById[delivery.to].name} 金${delivery.gold} 米${delivery.food}。`)
+          }
         }
         this.state.activeHumanIndex=0
         this.state.month+=1

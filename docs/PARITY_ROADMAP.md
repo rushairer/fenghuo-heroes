@@ -403,3 +403,8 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] Replace the global opposing-army freeze with a conservative swept-path guard in the existing final-human movement transaction. Use actual before/after march snapshots, including removed arrivals. Disjoint paths permit delivery; potential crossing or overlap retains cargo at its previous position without loot, and malformed or missing movement observations fail closed.
 - [ ] Measure synchronous original movement and exact same-cell interception timing, alliance exceptions, cargo recipient and transfer quantities. Segment bounding rectangles deliberately over-approximate contact across the entire window; they are not the original game's collision rule. Canonical activation remains blocked.
+
+### Narrow stationary transport interception (engineering conservation projection)
+
+- [x] Chinese and Japanese guides corroborate that an overlapping foreign transport can be raided for gold and rice. For the canonical runtime only, an already-overlapping intermediate route point with exactly one stationary opposing waiting army and a complete uncontested march observation now transfers intact cargo to that army and removes the convoy. Copy the army ledger inside the existing monthly transaction; log the provisional settlement, protect overflow and roll back on failed saves.
+- [ ] The recipient ledger, amount, precise timing, alliance exceptions, moving contact and city/endpoint raids still require direct Chinese-edition captures. Current cross-faction opposition and transfer of intact cargo are engineering projections, not measured original rules. Ambiguous contacts remain held and canonical activation remains blocked.
