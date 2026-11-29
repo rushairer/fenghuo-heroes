@@ -382,3 +382,9 @@ Production named-roster composition now supports integer allocations including t
 ### Narrow empty-city occupation (cross-edition play reports)
 - [x] On source-backed canonical scenarios only, a newly completed exact-endpoint march with one named non-ruler officer and no soldiers may occupy an uncontested neutral city with explicitly zero gold, rice, troops and officers. Move the real roster row and remaining carried gold/rice into the city, remove the army, and preserve the remaining home garrison. City records are replaced atomically with march state; both save-failure paths roll back. No original opening evidence files are modified.
 - [ ] Verify Chinese-edition arrival/contact geometry, occupation timing, contested arrivals, ruler/governor roles, nonempty neutral balances, troops, and other city fields. The current scaffold is deliberately excluded; this slice becomes playable when canonical map and scenario gates are satisfied. Endpoint rules and transfer of remaining rather than initial cargo are engineering projections, not measured target behavior.
+
+
+### Canonical arrival regression and coordinate-space integrity
+- [x] Align the isolated empty-city test scenario's Liu ownership with its actual named-officer assignments; keep the shared synthetic fixtures and production evidence unchanged. Add a contested arrival resource-conservation regression.
+- [x] Mark canonical compiled city coordinates as world-space and avoid applying the legacy logical-to-world multiplier a second time. This protects map navigation, march endpoints and city contact near the world edge; scaffold coordinates retain their existing conversion.
+- [ ] Direct target captures and canonical activation remain blocked; no original geometry is inferred from this engineering fix.

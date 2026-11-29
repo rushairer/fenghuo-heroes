@@ -7,7 +7,7 @@ import { stationedOfficerListForCity } from '../src/game/officer-roster.js'
 import { cityWorldPoint } from '../src/game/world.js'
 import { MARCH_RUNTIME_PROJECTION } from '../src/game/march-runtime-projection.js'
 import { completeCanonicalMapEvidence } from './fixtures/canonical-map-evidence.mjs'
-import { canonical189TestScenarioFactory } from './fixtures/canonical-scenario-state.mjs'
+import { canonical189TestScenarioFactory, completeCanonicalScenarioEvidence } from './fixtures/canonical-scenario-state.mjs'
 
 class Storage{
   raw=null
@@ -18,12 +18,21 @@ class Storage{
 function setup(){
   const storage=new Storage()
   const mapProfile=buildCanonicalRuntimeMap(completeCanonicalMapEvidence())
-  const options={mapProfile,scenarioStartStateFactory:canonical189TestScenarioFactory()}
+  // The shared fixture's Liu ownership and officer placement are deliberately
+  // independent. This scenario requires both at the same departure city.
+  const scenarioEvidence=completeCanonicalScenarioEvidence()
+  scenarioEvidence.ownership=scenarioEvidence.ownership.map(row=>({
+    ...row,factionId:row.city==='代縣'?'liu':row.factionId==='liu'?'neutral':row.factionId,
+  }))
+  const options={mapProfile,scenarioStartStateFactory:canonical189TestScenarioFactory({scenarioEvidence})}
   const store=new GameStore(storage,options)
   store.newGame({humanFactions:['liu']})
   store.finishCurrentTurn()
   const source=mapProfile.cities.find(c=>store.state.cities[c.id].owner==='liu')
-  const target=mapProfile.cities.find(c=>store.state.cities[c.id].owner==='neutral')
+  const target=mapProfile.cities.find(c=>c.canonicalName==='晉陽')
+  assert.equal(source.canonicalName,'代縣')
+  assert.equal(store.state.cities[target.id].owner,'neutral')
+  assert.deepEqual(store.state.cities[source.id].officers.map(row=>row.name).sort(),['張飛','關羽'].sort())
   Object.assign(store.state.cities[target.id],{gold:0,food:0,troops:0})
   const end=cityWorldPoint(target),start=cityWorldPoint(source)
   const route=[start]
@@ -100,4 +109,19 @@ test('occupation and officer relocation roll back on failed save in both march e
     assert.equal(f.store.state.cities[f.target.id].owner,'liu')
     assert.equal(f.store.state.armies.length,0)
   }
+})
+
+
+test('another army at the empty-city endpoint blocks occupation without destroying cargo',()=>{
+  const f=setup(),army=dispatch(f)
+  const end=f.route.at(-1)
+  const other={id:'army-contested',faction:'cao',x:end.x,y:end.y,status:'waiting',officerNames:[]}
+  f.store.state.armies.push(other)
+  const before=structuredClone(f.store.state.cities[f.target.id])
+  advanceMarchArmies(f.store,f.days)
+  assert.deepEqual(f.store.state.cities[f.target.id],before)
+  assert.equal(army.status,'waiting')
+  assert.equal(army.gold,123)
+  assert.equal(army.food,500-f.days*dailyFoodFor(0,1))
+  assert.equal(f.store.state.armies.length,2)
 })

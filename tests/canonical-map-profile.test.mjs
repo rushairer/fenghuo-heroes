@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildCanonicalRuntimeMap, canonicalCityId } from '../src/game/canonical-map-profile.js'
+import { cityWorldPoint, WORLD_W, WORLD_H } from '../src/game/world.js'
+import { RUNTIME_SCAFFOLD_CITIES } from '../src/game/runtime-map-scaffold.js'
 import {
   ZH_ROM_CANONICAL_CITY_SET,
   ZH_ROM_CITY_NAME_VARIANTS,
@@ -117,4 +119,20 @@ test('canonical geometry can be built before 189 ownership is complete',()=>{
   assert.equal(profile.geometryOnly,true)
   assert.equal(profile.cities.length,40)
   assert.equal('owner' in profile.cities[0],false)
+})
+
+
+test('canonical city world positions are not scaled a second time',()=>{
+  const evidence=completeEvidence()
+  evidence.cityCoordinates[0]={...evidence.cityCoordinates[0],x:310,y:210}
+  evidence.cityCoordinates[1]={...evidence.cityCoordinates[1],x:630,y:430,space:'world-640x448'}
+  const profile=buildCanonicalRuntimeMap(evidence)
+  assert.deepEqual(cityWorldPoint(profile.cities[0]),{x:620,y:420})
+  assert.deepEqual(cityWorldPoint(profile.cities[1]),{x:630,y:430})
+  for(const city of profile.cities){
+    const point=cityWorldPoint(city)
+    assert.ok(point.x>=0&&point.x<WORLD_W&&point.y>=0&&point.y<WORLD_H)
+  }
+  const scaffold=RUNTIME_SCAFFOLD_CITIES[0]
+  assert.deepEqual(cityWorldPoint(scaffold),{x:scaffold.x*2,y:scaffold.y*2})
 })

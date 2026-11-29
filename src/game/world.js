@@ -32,5 +32,8 @@ export function isVisible(point, camera, padding = 16) {
 }
 
 export function cityWorldPoint(city) {
+  // Canonical map compilation already converts evidence into world units.
+  // The legacy scaffold still stores logical units, so scale only that path.
+  if(city.coordinateSpace==='world-640x448')return {x:city.x,y:city.y}
   return worldPoint(city)
 }

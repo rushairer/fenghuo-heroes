@@ -69,6 +69,7 @@ export function buildCanonicalRuntimeMap(evidence){
       id,
       name:displayNameByIdentity.get(name)??name,
       canonicalName:name,
+      coordinateSpace:MAP_COORDINATE_SPACES.world.id,
       x:point.x,
       y:point.y,
       neighbors:Object.freeze([...neighborIds[id]].sort()),

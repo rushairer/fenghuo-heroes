@@ -238,3 +238,8 @@ must independently prove:
 The legacy `ownership189` records in the map-evidence ledger remain only for
 compatibility while existing evidence files are migrated. Production canonical
 start-state construction no longer reads ownership from map evidence.
+
+
+## Canonical runtime coordinate-space contract
+
+Compiled canonical cities already carry 640×448 world-space coordinates and now declare `coordinateSpace: 'world-640x448'`. The shared `cityWorldPoint` projection returns those values directly; legacy scaffold cities still use the logical-to-world conversion. This prevents doubled positions beyond the map extent in navigation and march/arrival resolution. It changes no evidence records or activation gates. Canonical villages already use world coordinates and are unchanged.
