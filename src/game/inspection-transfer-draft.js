@@ -1,8 +1,8 @@
 import { openingOfficerListForCity } from './officer-roster.js'
 
-// The Chinese original exposes a 調動 command. Its effect/timing is not yet
-// calibrated. This model captures an officer and an own-city target without
-// changing placements, resources, or the strategic calendar.
+// The Chinese original exposes 調動. The draft remains read-only; a narrow
+// canonical zero-garrison settlement is an explicit engineering projection.
+// Original timing, costs and individual soldier allocation remain uncalibrated.
 function availableOfficerRows(store,sourceId){
   const source=store.state.cities[sourceId]
   const deployed=new Set((store.state.armies??[])
@@ -97,7 +97,10 @@ export function transitionInspectionTransferDraft(store,draft,button){
   if(draft.phase==='destination')return Object.freeze({
     status:'updated',draft:Object.freeze({...draft,phase:'review'}),
   })
-  return Object.freeze({status:'preview-only',draft})
+  const settlement=canonicalInspectionTransferStatus(store,draft)
+  if(settlement===null)return Object.freeze({status:'preview-only',draft})
+  if(!settlement.ok)return Object.freeze({status:'invalid',reason:settlement.reason,draft})
+  return Object.freeze({status:'ready-to-commit',draft})
 }
 
 export function inspectionTransferDraftSummary(draft){
@@ -113,4 +116,75 @@ export function inspectionTransferDraftSummary(draft){
     evidence:draft.cityAssignmentVerified?'source-backed-city-officers':'provisional-faction-roster',
     effectApplied:false,
   })
+}
+
+
+// Null denotes an unsupported scenario, not permission to move a faction
+// roster entry. Only a zero-soldier source proves that no individually
+// assigned soldiers can be stranded by moving a named officer. HK manual
+// pp.16–19 describes city troops as assigned plus unassigned soldiers.
+export function canonicalInspectionTransferStatus(store,draft){
+  const state=store?.state
+  if(!store?.mapProfile?.canonical||!state||
+    !['scenarioOwnershipStatus','scenarioEconomyStatus','scenarioOfficerPlacementStatus']
+      .every(key=>String(state[key]??'').startsWith('source-backed-')))return null
+  const fail=reason=>Object.freeze({ok:false,reason})
+  if(!draft||draft.phase!=='review')return fail('請先完成調動核對。')
+  if(store.pendingConflict||store.mode!=='inspection'||store.inspectionCategoryForActive()!=='domestic'){
+    return fail('只有內政視察月且無戰鬥時才能調動。')
+  }
+  const check=inspectionTransferDraftStatus(store,draft)
+  if(!check.ok)return check
+  const sourceId=draft.sourceId,destinationId=draft.destinations[draft.destinationIndex].id
+  if(!Object.hasOwn(store.mapProfile.cityById,sourceId)||
+    !Object.hasOwn(store.mapProfile.cityById,destinationId))return fail('調動城市資料無效。')
+  const source=state.cities[sourceId],target=state.cities[destinationId]
+  const name=draft.candidates[draft.officerIndex].name
+  const validRoster=city=>Array.isArray(city.officers)&&city.officerCount===city.officers.length&&
+    city.officers.every(row=>typeof row?.name==='string'&&row.name.trim()===row.name&&row.name.length>0&&
+      ['officer','ruler'].includes(row.role))&&
+    new Set(city.officers.map(row=>row.name)).size===city.officers.length
+  if(!validRoster(source)||!validRoster(target))return fail('駐城武將資料無效。')
+  const person=source.officers.find(row=>row.name===name&&row.role==='officer')
+  if(!person||openingOfficerListForCity(store,sourceId).rows.some(row=>row.name===name&&row.role==='君主')){
+    return fail('暫只支援非君主武將調動。')
+  }
+  if(source.troops!==0)return fail('出發城仍有士兵；武將個別兵力分配未校準，暫不能調動。')
+  const allRows=Object.values(state.cities).flatMap(city=>Array.isArray(city.officers)?city.officers:[])
+  if(allRows.filter(row=>(typeof row==='string'?row:row?.name)===name).length!==1){
+    return fail('武將歸屬不唯一。')
+  }
+  const deployed=new Set((state.armies??[]).flatMap(army=>Array.isArray(army.officerNames)?army.officerNames:[]))
+  if(deployed.has(name))return fail('武將已出陣。')
+  if(!source.officers.some(row=>row!==person&&!deployed.has(row.name))){
+    return fail('須保留至少一名駐城武將。')
+  }
+  if(Object.values(state.cities).some(city=>city.owner===store.humanFaction&&
+    Object.values(city.domesticPlans??{}).some(plan=>plan?.owner===store.humanFaction&&plan.officerName===name))){
+    return fail('請先解除武將的每月委任。')
+  }
+  return Object.freeze({ok:true,reason:''})
+}
+
+export function commitInspectionTransfer(store,draft){
+  const check=canonicalInspectionTransferStatus(store,draft)
+  if(!check?.ok)throw new Error(check?.reason??'此劇情的調動仍為預覽。')
+  const state=store.state,summary=inspectionTransferDraftSummary(draft)
+  const source=state.cities[summary.sourceId],target=state.cities[summary.destinationId]
+  const person=source.officers.find(row=>row.name===summary.officerName)
+  const remaining=source.officers.filter(row=>row!==person)
+  const arrived=[...target.officers,person]
+  const previousCities=state.cities,previousLog=Array.isArray(state.log)?[...state.log]:state.log
+  try{
+    state.cities={...previousCities,
+      [summary.sourceId]:{...source,officers:remaining,officerCount:remaining.length},
+      [summary.destinationId]:{...target,officers:arrived,officerCount:arrived.length}}
+    store.addLog(summary.officerName+' 調動至 '+summary.destinationName+'（暫定結算）。')
+    store.save()
+  }catch(error){
+    state.cities=previousCities
+    state.log=previousLog
+    throw error
+  }
+  return Object.freeze({...summary,effectApplied:true,effectEvidence:'provisional-zero-garrison-relocation'})
 }

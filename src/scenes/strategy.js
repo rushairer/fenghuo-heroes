@@ -6,7 +6,7 @@ import { CHINESE_COPY_GAPS } from '../game/chinese-copy-gaps.js'
 import { TARGET_INSPECTION_PALETTE, drawTargetHillCluster, drawTargetInspectionFort, drawTargetMapCursor, drawTargetMountainRange } from '../game/map-art.js'
 import { inspectionCommandItems, inspectionCommandPath, isInspectionConfirmButton } from '../game/inspection-command-parity.js'
 import { inspectionActionDraftStatus, inspectionActionDraftSummary, inspectionDraftCommand, newInspectionActionDraft, transitionInspectionActionDraft } from '../game/inspection-action-draft.js'
-import { inspectionTransferDraftSummary, newInspectionTransferDraft, transitionInspectionTransferDraft } from '../game/inspection-transfer-draft.js'
+import { canonicalInspectionTransferStatus, commitInspectionTransfer, inspectionTransferDraftSummary, newInspectionTransferDraft, transitionInspectionTransferDraft } from '../game/inspection-transfer-draft.js'
 import { newRecruitmentDraft, recruitmentDraftStatus, transitionRecruitmentDraft } from '../game/recruitment-draft.js'
 import { adjustTaxRate } from '../game/tax-parity.js'
 import { domesticPlanForCity, isDomesticPlanCommand } from '../game/domestic-plan.js'
@@ -319,6 +319,20 @@ export class StrategyScene{
       this.messageReturnView='transfer-draft'
       this.view='message'
       this.app.audio.alert()
+    }else if(result.status==='ready-to-commit'){
+      try{
+        const summary=commitInspectionTransfer(this.app.store,this.transferDraft)
+        this.message=summary.officerName+' 已調動至 '+summary.destinationName+'（暫定結算）。'
+        this.messageReturnView='commands'
+        this.transferDraft=null
+        this.view='message'
+        this.app.audio.confirm()
+      }catch(error){
+        this.message=error instanceof Error?error.message:'調動儲存失敗。'
+        this.messageReturnView='transfer-draft'
+        this.view='message'
+        this.app.audio.alert()
+      }
     }else if(result.status==='preview-only'){
       const summary=inspectionTransferDraftSummary(this.transferDraft)
       this.message='調動：'+summary.officerName+' → '+summary.destinationName+
@@ -656,9 +670,10 @@ export class StrategyScene{
         r.text((active?'▶ ':'　 ')+entry.name,106,109+i*13,8,active?COLORS.cyan:'#ddd0ad')
       })
     }else{
-      r.text('準備命令預覽',160,83,9,COLORS.cyan,'center')
+      const settlement=canonicalInspectionTransferStatus(this.app.store,draft)
+      r.text(settlement?.ok?'調動核對（暫定）':'準備命令預覽',160,83,9,COLORS.cyan,'center')
       r.text(actor.name+' → '+destination.name,160,112,9,'#e5d4ac','center')
-      r.text('原版移動時序未校準，確認不會調動',160,146,6.5,'#bf9a72','center')
+      r.text(settlement?.ok?'確認後調動；原版時序未校準':settlement?'條件未滿足，確認將顯示原因':'原版移動時序未校準，確認不會調動',160,146,6.5,'#bf9a72','center')
     }
     r.text(draft.cityAssignmentVerified?'城內配屬已校準':'勢力名冊代替城內配屬（暫定）',
       160,179,6,'#a69b86','center')
