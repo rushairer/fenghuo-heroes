@@ -78,6 +78,16 @@ export function validateSavedGameState(state,mapProfile){
   }
 
   errors.push(...armyIdentityErrors(state.armies),...transportLedgerErrors(state,mapProfile))
+  if(Array.isArray(state.armies)){
+    for(const army of state.armies){
+      if(isObject(army)&&Object.hasOwn(army,'marchAssignedTroops')&&
+        (!Number.isSafeInteger(army.marchAssignedTroops)||army.marchAssignedTroops<=0||
+          !Array.isArray(army.officerNames)||army.officerNames.length!==1||
+          typeof army.officerNames[0]!=='string'||!army.officerNames[0].trim())){
+        errors.push('invalid-march-assigned-troops:'+army.id)
+      }
+    }
+  }
   if(state.nextArmyId!=null&&!count(state.nextArmyId,1,Number.MAX_SAFE_INTEGER)){
     errors.push('invalid-next-army-id')
   }

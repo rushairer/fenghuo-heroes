@@ -2,7 +2,7 @@ import { WORLD_H, WORLD_W, cityWorldPoint } from './world.js'
 import { MARCH_RUNTIME_PROJECTION } from './march-runtime-projection.js'
 import { openingOfficerListForCity } from './officer-roster.js'
 import { nextArmyIdentity } from './army-identity.js'
-import { cityTroopBreakdown, withoutKnownZeroTroops } from './city-troop-breakdown.js'
+import { cityTroopBreakdown, validOfficerTroopAllocations, withoutKnownZeroTroops } from './city-troop-breakdown.js'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
@@ -246,6 +246,12 @@ export function queueMarch(store, {
   const nTroops=allocation.troops
   const nFood=allocation.food
   const nGold=allocation.gold
+  // Preserve a known personal balance only when one named officer departs
+  // with exactly that balance and the source has a complete explicit split.
+  // Any other composition retains the existing conservative invalidation.
+  const breakdown=cityTroopBreakdown(store,from)
+  const preserveAssignment=breakdown.status==='explicit-allocation'&&names.length===1&&
+    nTroops>0&&breakdown.officers.find(row=>row.name===names[0])?.troops===nTroops
 
   // All checks are complete. Persist the whole command or roll back its
   // city debit, army creation, ID sequence and log on a storage failure.
@@ -266,6 +272,13 @@ export function queueMarch(store, {
     state.nextArmyId=identity.nextArmyId
     delete source.knownZeroTroopOfficers
     delete source.officerTroopAllocations
+    if(preserveAssignment){
+      // The departing officer still belongs to the source roster but owns
+      // no soldiers in its city ledger while deployed.
+      source.officerTroopAllocations=breakdown.officers.map(row=>({
+        ...row,troops:row.name===names[0]?0:row.troops,
+      }))
+    }
     source.troops-=nTroops
     source.food-=nFood
     source.gold-=nGold
@@ -282,6 +295,7 @@ export function queueMarch(store, {
       gold:nGold,
       officerCount:nOfficers,
       officerNames:names,
+      ...(preserveAssignment?{marchAssignedTroops:nTroops}:{}),
       dailyFood:dailyFoodFor(nTroops,nOfficers),
       starving:false,
       lastTurnFoodConsumed:0,
@@ -437,7 +451,21 @@ function trySettleCanonicalOwnedCity(store,army){
   // Copy-on-write lets both march persistence wrappers restore city records.
   if(home){
     if(army.gold||army.food||army.troops){
-      state.cities={...state.cities,[id]:{...withoutKnownZeroTroops(target),...balances}}
+      const settled={...withoutKnownZeroTroops(target),...balances}
+      // Restore only an unchanged, explicit source split paired with the
+      // exact personal dispatch. A second linked army or an invalidated
+      // city ledger prevents restoration; never reconstruct unknown splits.
+      if(names.length===1&&army.troops>0&&army.marchAssignedTroops===army.troops&&
+        Array.isArray(target.officerTroopAllocations)&&validOfficerTroopAllocations(target)&&
+        target.officerTroopAllocations.find(row=>row.name===names[0])?.troops===0&&
+        !readArmies(store).some(other=>other!==army&&(other.from===id||
+          (Array.isArray(other.officerNames)&&other.officerNames.some(name=>
+            target.officers.some(row=>row.name===String(name).trim())))))){
+        settled.officerTroopAllocations=target.officerTroopAllocations.map(row=>({
+          ...row,troops:row.name===names[0]?army.troops:row.troops,
+        }))
+      }
+      state.cities={...state.cities,[id]:settled}
     }
   }else{
     const arrived={...withoutKnownZeroTroops(target),...balances,officers:[...target.officers,...people],

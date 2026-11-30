@@ -494,3 +494,67 @@ test('starved or active destination arrivals do not establish a zero allocation 
     assert.equal(cityTroopBreakdown(store,target.id).assigned,null,kind)
   }
 })
+
+
+function assignedHome(f){
+  const city=f.store.state.cities[f.source.id]
+  city.officerTroopAllocations=[{name:'關羽',troops:123},{name:'張飛',troops:77}]
+  return city
+}
+
+test('exact personal troop sortie preserves the source split through reload and fed home return',()=>{
+  const f=setup(),id=f.source.id,days=2*MARCH_RUNTIME_PROJECTION.routeNodeDays
+  const city=assignedHome(f),before=structuredClone(city)
+  const army=queueMarch(f.store,{from:id,route:homeLoop(f),troops:123,food:500,gold:17,officerNames:['關羽']})
+  assert.equal(army.marchAssignedTroops,123)
+  assert.deepEqual(city.officerTroopAllocations,[{name:'關羽',troops:0},{name:'張飛',troops:77}])
+  assert.equal(city.troops,before.troops-123)
+  assert.equal(cityTroopBreakdown(f.store,id).assigned,null)
+  const loaded=new GameStore(f.storage,f.options)
+  assert.equal(loaded.load(),true)
+  advanceMarchArmies(loaded,days)
+  assert.deepEqual(loaded.state.armies,[])
+  assert.deepEqual(loaded.state.cities[id],{...before,food:before.food-days*dailyFoodFor(123,1)})
+  assert.equal(cityTroopBreakdown(loaded,id).unassigned,before.troops-200)
+})
+
+test('mismatched or invalidated personal dispatch does not fabricate a restored split',()=>{
+  for(const kind of ['mismatch','invalidated']){
+    const f=setup(),id=f.source.id
+    assignedHome(f)
+    const army=queueMarch(f.store,{from:id,route:homeLoop(f),troops:kind==='mismatch'?124:123,
+      food:500,gold:0,officerNames:['關羽']})
+    if(kind==='mismatch')assert.equal(Object.hasOwn(army,'marchAssignedTroops'),false)
+    else delete f.store.state.cities[id].officerTroopAllocations
+    advanceMarchArmies(f.store,2*MARCH_RUNTIME_PROJECTION.routeNodeDays)
+    assert.equal(army.status,'returned')
+    assert.equal(Object.hasOwn(f.store.state.cities[id],'officerTroopAllocations'),false)
+    assert.equal(cityTroopBreakdown(f.store,id).assigned,null)
+  }
+})
+
+test('exact assigned dispatch and return roll back on storage failure',()=>{
+  for(const monthly of [false,true]){
+    const f=setup(),id=f.source.id,city=assignedHome(f),allocation=city.officerTroopAllocations
+    const order={from:id,route:homeLoop(f),troops:123,food:500,gold:17,officerNames:['關羽']}
+    const initial=structuredClone(f.store.state)
+    f.storage.fail=true
+    assert.throws(()=>queueMarch(f.store,order),/storage failure/)
+    assert.deepEqual(f.store.state,initial)
+    assert.equal(city.officerTroopAllocations,allocation)
+    f.storage.fail=false
+    const army=queueMarch(f.store,order)
+    const before=structuredClone(f.store.state),cities=f.store.state.cities,raw=f.storage.raw
+    const step=()=>monthly?f.store.finishCurrentTurn():advanceMarchArmies(f.store,2*MARCH_RUNTIME_PROJECTION.routeNodeDays)
+    f.storage.fail=true
+    assert.throws(step,/storage failure/)
+    assert.deepEqual(f.store.state,before)
+    assert.equal(f.store.state.cities,cities)
+    assert.equal(f.store.state.armies[0],army)
+    assert.equal(f.storage.raw,raw)
+    f.storage.fail=false
+    step()
+    assert.deepEqual(f.store.state.cities[id].officerTroopAllocations,allocation)
+    assert.deepEqual(f.store.state.armies,[])
+  }
+})

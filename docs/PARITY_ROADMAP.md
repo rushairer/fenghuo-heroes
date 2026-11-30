@@ -473,3 +473,9 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] A reviewed canonical domestic transfer may relocate a known positive personal soldier balance only when both city splits are complete and no linked army is deployed. Transfer the exact reviewed balance with the real officer row, preserve both unassigned pools, other explicit balances and city gold/rice, reject stale amounts and unsafe sums, and save atomically. Zero-balance transfers also preserve existing complete explicit allocations. The review displays the soldier count; legacy unknown splits remain blocked. Regressions cover reload, stale and blocked settlement, and storage rollback.
 - [ ] The Chinese-edition transfer timing, accompanying soldier behavior, costs, eligibility and capacity remain uncalibrated. This is a provisional conservation transaction, not original-game proof. No original evidence or default canonical activation changed.
+
+
+### Narrow personal troop march round trip (engineering conservation projection)
+
+- [x] A single named officer departing with exactly their known positive personal balance from a complete explicit canonical city split keeps the other city allocations and its unassigned pool intact. Persist the exact dispatch marker and a zero city balance for the deployed officer; the read model still hides the active split. A fed, uncontested home return restores the personal balance only if the complete residual ledger survives and no other army is linked to the city. Other compositions and other-city arrivals retain the existing invalidation behavior. Save validation rejects malformed dispatch markers; tests cover in-flight reload, mismatched or invalidated ledgers and both persistence paths.
+- [ ] Original troop composition, casualty effects, multi-officer allocation and positive personal balances across other-city march arrivals remain uncalibrated. No evidence or default map activation changed.
