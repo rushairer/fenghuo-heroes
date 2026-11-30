@@ -359,3 +359,100 @@ test('fed troop return is atomic in both march persistence paths',()=>{
       food:before.cities[id].food+500-days*dailyFoodFor(123,1)})
   }
 })
+
+
+function friendlyTarget(f){
+  const city=f.store.state.cities[f.target.id]
+  Object.assign(city,{owner:'liu',gold:70,food:90,troops:200})
+  return city
+}
+
+test('canonical owned-city arrival moves a named officer and credits the surviving ledger once',()=>{
+  const f=setup(),{store,source,target,days}=f
+  const destination=friendlyTarget(f)
+  const before=structuredClone(store.state.cities)
+  const person=store.state.cities[source.id].officers.find(row=>row.name==='關羽')
+  const army=queueMarch(store,{from:source.id,route:f.route,troops:123,food:500,gold:17,officerNames:['關羽']})
+  advanceMarchArmies(store,days)
+  assert.equal(army.status,'relocated')
+  assert.deepEqual(store.state.armies,[])
+  assert.deepEqual(store.state.cities[source.id],{...before[source.id],
+    troops:before[source.id].troops-123,food:before[source.id].food-500,gold:before[source.id].gold-17,
+    officers:before[source.id].officers.filter(row=>row.name!=='關羽'),officerCount:1})
+  assert.deepEqual(store.state.cities[target.id],{...destination,gold:87,
+    food:590-days*dailyFoodFor(123,1),troops:323,officers:[person],officerCount:1})
+  assert.deepEqual(stationedOfficerListForCity(store,target.id).rows.map(row=>row.name),['關羽'])
+  assert.deepEqual(stationedOfficerListForCity(store,source.id).rows.map(row=>row.name),['張飛'])
+  const settled=structuredClone(store.state.cities)
+  advanceMarchArmies(store,days)
+  assert.deepEqual(store.state.cities,settled)
+  const loaded=new GameStore(f.storage,f.options)
+  assert.equal(loaded.load(),true)
+  assert.deepEqual(loaded.state.cities,settled)
+  assert.deepEqual(loaded.state.armies,[])
+})
+
+test('multi-officer canonical home return restores all selected officers without duplicating the roster',()=>{
+  const f=setup(),id=f.source.id,days=2*MARCH_RUNTIME_PROJECTION.routeNodeDays
+  const city=f.store.state.cities[id]
+  city.officers=[...city.officers,{name:'簡雍',role:'officer'}]
+  city.officerCount=city.officers.length
+  const before=structuredClone(city)
+  const army=queueMarch(f.store,{from:id,route:homeLoop(f),troops:123,food:500,gold:17,officerNames:['關羽','張飛']})
+  advanceMarchArmies(f.store,days)
+  assert.equal(army.status,'returned')
+  assert.deepEqual(f.store.state.armies,[])
+  assert.deepEqual(f.store.state.cities[id],{...before,food:before.food-days*dailyFoodFor(123,2)})
+  assert.deepEqual(stationedOfficerListForCity(f.store,id).rows.map(row=>row.name).sort(),['關羽','張飛','簡雍'].sort())
+})
+
+test('owned-city arrivals preserve cargo and assignments when contested or invalid',()=>{
+  for(const kind of ['contested','assignment','duplicate','overflow','garrison','starvation','ruler','unverified','foreign']){
+    const f=setup(),{store,source,target,days}=f
+    const destination=friendlyTarget(f)
+    const army=queueMarch(store,{from:source.id,route:f.route,troops:123,
+      food:kind==='starvation'?0:500,gold:17,officerNames:['關羽']})
+    const city=store.state.cities[source.id]
+    if(kind==='contested')store.state.armies.push({id:'army-contested',faction:'cao',
+      ...f.route.at(-1),status:'waiting',officerNames:[]})
+    if(kind==='assignment')city.domesticPlans={develop:{owner:'liu',officerName:'關羽'}}
+    if(kind==='duplicate'){destination.officers=[{name:'關羽',role:'officer'}];destination.officerCount=1}
+    if(kind==='overflow')destination.troops=Number.MAX_SAFE_INTEGER
+    if(kind==='garrison'){city.officers=city.officers.filter(row=>row.name==='關羽');city.officerCount=1}
+    if(kind==='ruler')city.officers=city.officers.map(row=>row.name==='關羽'?{...row,role:'ruler'}:row)
+    if(kind==='unverified')store.state.scenarioEconomyStatus='unverified'
+    if(kind==='foreign')destination.owner='cao'
+    const before=structuredClone(store.state.cities)
+    advanceMarchArmies(store,days)
+    assert.equal(army.status,'waiting',kind)
+    assert.equal(army.gold,17,kind)
+    assert.equal(army.troops,123,kind)
+    assert.deepEqual(store.state.cities,before,kind)
+    assert.ok(store.state.armies.includes(army),kind)
+  }
+})
+
+test('owned-city relocation is atomic in both persistence paths',()=>{
+  for(const monthly of [false,true]){
+    const f=setup(),{store,source,target,days}=f
+    friendlyTarget(f)
+    const army=dispatch(f)
+    const before=structuredClone(store.state),cities=store.state.cities,ledger=store.state.armies,raw=f.storage.raw
+    const step=()=>monthly?store.finishCurrentTurn():advanceMarchArmies(store,days)
+    f.storage.fail=true
+    assert.throws(step,/storage failure/)
+    assert.deepEqual(store.state,before)
+    assert.equal(store.state.cities,cities)
+    assert.equal(store.state.armies,ledger)
+    assert.equal(store.state.armies[0],army)
+    assert.equal(f.storage.raw,raw)
+    f.storage.fail=false
+    step()
+    assert.equal(army.status,'relocated')
+    assert.deepEqual(store.state.armies,[])
+    assert.equal(store.state.cities[target.id].gold,193)
+    assert.equal(store.state.cities[target.id].food,590-days)
+    assert.equal(store.state.cities[source.id].officerCount,1)
+    assert.equal(store.state.cities[target.id].officerCount,1)
+  }
+})

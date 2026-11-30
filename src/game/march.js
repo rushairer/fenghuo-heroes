@@ -376,48 +376,70 @@ function canReturnOfficerOnlyArmy(store,army,{allowCargo=false,allowTroops=false
     Array.isArray(other.officerNames)&&other.officerNames.some(name=>names.includes(name)))
 }
 
-// Returning an officer and any remaining cargo to the unchanged home treasury
-// is a conservation projection, not a measured original-game settlement.
-// Canonical arrivals share the same guards even when both balances reach zero.
-// The legacy scaffold no-cargo return is separate.
-function tryReturnCanonicalOfficer(store,army){
+// Settle a completed owned-city arrival using the existing conservative
+// ledger projection. This is not a measured original-game arrival rule.
+// Legacy scaffold no-cargo return and neutral occupation remain separate.
+function trySettleCanonicalOwnedCity(store,army){
   const state=store.state
   if(!store.mapProfile?.canonical||
     !['scenarioOwnershipStatus','scenarioEconomyStatus','scenarioOfficerPlacementStatus']
-      .every(key=>String(state[key]??'').startsWith('source-backed-')))return false
+      .every(key=>String(state[key]??'').startsWith('source-backed-')))return null
   const validBalance=value=>Number.isSafeInteger(value)&&value>=0
-  if(!validBalance(army.gold)||!validBalance(army.food)||!validBalance(army.troops)||
-    army.officerCount!==1||
-    !canReturnOfficerOnlyArmy(store,army,{allowCargo:true,allowTroops:true}))return false
+  if(!validBalance(army.gold)||!validBalance(army.food)||!validBalance(army.troops))return null
+  const names=army.officerNames
+  if(!Array.isArray(names)||!names.length||names.length!==army.officerCount||
+    new Set(names).size!==names.length||
+    !names.every(name=>typeof name==='string'&&name.trim()&&name.trim()===name))return null
   // No casualty formula is calibrated. Only fed troop-bearing armies settle.
   if(army.troops>0&&(army.starving!==false||army.lastTurnStarvingDays!==0||
-    army.starvingDaysTotal!==0))return false
-  const city=state.cities[army.from]
-  const name=army.officerNames[0]
-  if(!Array.isArray(city.officers)||city.officerCount!==city.officers.length||
-    !city.officers.some(row=>row?.name===name&&row.role==='officer')||
-    !openingOfficerListForCity(store,army.from).cityAssignmentVerified)return false
-  if(Object.values(state.cities).flatMap(city=>Array.isArray(city.officers)?city.officers:[])
-    .filter(row=>(typeof row==='string'?row:row?.name)===name).length!==1)return false
-  if(store.mapProfile.cities.filter(c=>{
+    army.starvingDaysTotal!==0))return null
+  const matches=store.mapProfile.cities.filter(c=>{
     const point=cityWorldPoint(c)
     return point.x===army.x&&point.y===army.y
-  }).length!==1)return false
-  // Do not settle an endpoint shared by another unit; do not implicitly
-  // release ongoing assignments or decide how to handle contested cargo.
+  })
+  if(matches.length!==1)return null
+  const id=matches[0].id
+  const source=state.cities[army.from],target=state.cities[id]
+  if(!store.mapProfile.cityById[army.from]||source?.owner!==army.faction||
+    target?.owner!==army.faction||army.faction==='neutral')return null
+  const validRoster=city=>Array.isArray(city.officers)&&city.officerCount===city.officers.length
+  if(!validRoster(source)||!validRoster(target)||
+    !openingOfficerListForCity(store,army.from).cityAssignmentVerified||
+    !openingOfficerListForCity(store,id).cityAssignmentVerified)return null
+  const people=names.map(name=>source.officers.find(row=>row?.name===name&&row.role==='officer'))
+  if(people.some(row=>!row))return null
+  const allRows=Object.values(state.cities).flatMap(city=>Array.isArray(city.officers)?city.officers:[])
+  if(names.some(name=>allRows.filter(row=>(typeof row==='string'?row:row?.name)===name).length!==1))return null
   if(readArmies(store).some(other=>other!==army&&((other.x===army.x&&other.y===army.y)||
-    (Array.isArray(other.officerNames)&&other.officerNames.includes(name)))))return false
+    (Array.isArray(other.officerNames)&&other.officerNames.some(name=>names.includes(name))))))return null
   if(Object.values(state.cities).some(city=>city.owner===army.faction&&
-    Object.values(city.domesticPlans??{}).some(plan=>plan?.owner===army.faction&&plan.officerName===name)))return false
-  if(!validBalance(city.gold)||!validBalance(city.food)||
-    !validBalance(city.gold+army.gold)||!validBalance(city.food+army.food))return false
-  if(army.troops>0&&(!validBalance(city.troops)||!validBalance(city.troops+army.troops)))return false
-  // Copy-on-write lets both march persistence wrappers restore city records.
-  if(army.gold!==0||army.food!==0||army.troops!==0){
-    state.cities={...state.cities,[army.from]:{...city,gold:city.gold+army.gold,food:city.food+army.food,
-      ...(army.troops>0?{troops:city.troops+army.troops}:{})}}
+    Object.values(city.domesticPlans??{}).some(plan=>plan?.owner===army.faction&&names.includes(plan.officerName))))return null
+  if(!validBalance(target.gold)||!validBalance(target.food)||
+    !validBalance(target.gold+army.gold)||!validBalance(target.food+army.food))return null
+  if(army.troops>0&&(!validBalance(target.troops)||!validBalance(target.troops+army.troops)))return null
+  const home=id===army.from
+  const remaining=source.officers.filter(row=>!people.includes(row))
+  if(!home){
+    // Moving the officer rows must not leave the source without a stationed
+    // officer. Do not silently release recurring assignments or change roles.
+    const deployed=deployedOfficerNames(store,army.faction)
+    if(!remaining.some(row=>row?.name&&!deployed.has(row.name)))return null
   }
-  return true
+  const balances={gold:target.gold+army.gold,food:target.food+army.food,
+    ...(army.troops>0?{troops:target.troops+army.troops}:{})}
+  // Copy-on-write lets both march persistence wrappers restore city records.
+  if(home){
+    if(army.gold||army.food||army.troops){
+      state.cities={...state.cities,[id]:{...target,...balances}}
+    }
+  }else{
+    state.cities={...state.cities,
+      [army.from]:{...source,officers:remaining,officerCount:remaining.length},
+      [id]:{...target,...balances,officers:[...target.officers,...people],
+        officerCount:target.officerCount+people.length},
+    }
+  }
+  return id
 }
 
 // Cross-edition play reports establish occupation of empty cities and delivery
@@ -555,14 +577,18 @@ export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executio
   for(const event of events){
     if(event.steps===0||event.status!=='waiting')continue
     const army=moving.find(item=>item.id===event.armyId)
-    if(tryReturnCanonicalOfficer(store,army)){
-      army.status='returned'
+    const stationedCityId=trySettleCanonicalOwnedCity(store,army)
+    if(stationedCityId){
+      const home=stationedCityId===army.from
+      army.status=home?'returned':'relocated'
       event.status=army.status
-      event.returnedCityId=army.from
+      if(home)event.returnedCityId=stationedCityId
+      else event.relocatedCityId=stationedCityId
       returned.add(army)
-      const cityName=store.mapProfile.cityById[army.from].name
-      store.addLog(army.troops>0?`${cityName} 歸城，兵${army.troops}及剩餘軍資金、兵糧入庫。`:
-        army.gold||army.food?`${cityName} 歸城，軍資金與兵糧入庫。`:`${cityName} 歸城。`)
+      const cityName=store.mapProfile.cityById[stationedCityId].name
+      const action=home?'歸城':'入城駐守'
+      store.addLog(army.troops>0?`${cityName} ${action}，兵${army.troops}及剩餘軍資金、兵糧入庫。`:
+        army.gold||army.food?`${cityName} ${action}，軍資金與兵糧入庫。`:`${cityName} ${action}。`)
       continue
     }
     const occupiedCityId=tryOccupyEmptyCity(store,army)

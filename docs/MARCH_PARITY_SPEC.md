@@ -352,3 +352,9 @@ In canonical route editing only, A explicitly appends the unique nearest city/vi
 
 - [x] On the existing canonical-only single non-ruler home-return path, credit the current positive troop balance and remaining gold/rice once if no starvation has been recorded. Validate the garrison balance and safe integer sum; retain all existing roster, ownership, assignment and contact guards. Keep ambiguous or starved armies waiting. Both persistence paths retain rollback; scaffold and empty-city occupation are unchanged.
 - [ ] Original active/reserve allocation, starvation casualties, multi-officer and other-city arrivals remain uncalibrated. This is ledger conservation, not original-game proof; production canonical activation remains blocked.
+
+
+### Canonical owned-city arrivals (engineering conservation projection)
+
+- [x] Generalize the guarded home settlement to multiple named non-ruler officers, and permit a newly completed route ending exactly at another still-owned canonical city to relocate those existing officer rows and credit remaining gold/rice and the current fed troop balance once. Preserve the source garrison, unique roster identities, existing assignments and contested-endpoint guards; use copy-on-write for both persistence paths. Scaffold return and neutral occupation are unchanged.
+- [ ] Verify original Chinese-edition owned-city arrival, troop allocation, officer roles, timing and the separate inspection 調動 command. The 2024 Chinese recorded-play series (https://www.bilibili.com/video/BV1i4421F7cq/, 195 and 197 segments) is a relocation observation lead, not proof of this exact march rule. No production evidence or activation changed.
