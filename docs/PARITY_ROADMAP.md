@@ -479,3 +479,9 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] A single named officer departing with exactly their known positive personal balance from a complete explicit canonical city split keeps the other city allocations and its unassigned pool intact. Persist the exact dispatch marker and a zero city balance for the deployed officer; the read model still hides the active split. A fed, uncontested home return restores the personal balance only if the complete residual ledger survives and no other army is linked to the city. Other compositions and other-city arrivals retain the existing invalidation behavior. Save validation rejects malformed dispatch markers; tests cover in-flight reload, mismatched or invalidated ledgers and both persistence paths.
 - [ ] Original troop composition, casualty effects, multi-officer allocation and positive personal balances across other-city march arrivals remain uncalibrated. No evidence or default map activation changed.
+
+### Exact personal troop relocation (engineering conservation projection)
+
+- [x] Preserve the original persisted allocation row order at exact dispatch, fixing the two round-trip CI regressions caused by rebuilding rows in roster order.
+- [x] A fed single-officer exact-assignment march may retain both city splits when arriving at another owned city with a complete known stationary split and no other source/destination-linked army. Remove the departing zero row from the source ledger and append the exact personal balance to the destination; both unassigned pools remain unchanged. Unknown or invalidated splits retain the existing conservative invalidation. Regression tests cover reload and both persistence paths.
+- [ ] Multi-officer personal splits, original arrival semantics, casualty effects and recruitment/capacity rules still require calibration. No original observations or canonical activation changes.

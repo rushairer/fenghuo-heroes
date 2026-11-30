@@ -558,3 +558,51 @@ test('exact assigned dispatch and return roll back on storage failure',()=>{
     assert.deepEqual(f.store.state.armies,[])
   }
 })
+
+test('exact personal troop relocation preserves both city splits and unassigned pools',()=>{
+  for(const monthly of [false,true]){
+    const f=setup(),{store,source,target,days}=f
+    const city=assignedHome(f),destination=friendlyTarget(f)
+    Object.assign(destination,{officers:[{name:'測試武將',role:'officer'}],officerCount:1,
+      officerTroopAllocations:[{name:'測試武將',troops:50}]})
+    const sourceTotal=city.troops
+    const army=queueMarch(store,{from:source.id,route:f.route,troops:123,food:500,gold:17,officerNames:['關羽']})
+    const before=structuredClone(store.state),cities=store.state.cities,raw=f.storage.raw
+    const step=()=>monthly?store.finishCurrentTurn():advanceMarchArmies(store,days)
+    f.storage.fail=true
+    assert.throws(step,/storage failure/)
+    assert.deepEqual(store.state,before)
+    assert.equal(store.state.cities,cities)
+    assert.equal(store.state.armies[0],army)
+    assert.equal(f.storage.raw,raw)
+    f.storage.fail=false
+    step()
+    assert.equal(army.status,'relocated')
+    assert.deepEqual(store.state.armies,[])
+    assert.deepEqual(store.state.cities[source.id].officerTroopAllocations,[{name:'張飛',troops:77}])
+    assert.deepEqual(store.state.cities[target.id].officerTroopAllocations,
+      [{name:'測試武將',troops:50},{name:'關羽',troops:123}])
+    assert.equal(cityTroopBreakdown(store,source.id).unassigned,sourceTotal-200)
+    assert.equal(cityTroopBreakdown(store,target.id).unassigned,150)
+    const loaded=new GameStore(f.storage,f.options)
+    assert.equal(loaded.load(),true)
+    assert.deepEqual(loaded.state.cities,store.state.cities)
+  }
+})
+
+test('exact personal troop relocation does not reconstruct an unknown or invalidated split',()=>{
+  for(const kind of ['unknown-destination','invalidated-source']){
+    const f=setup(),{store,source,target,days}=f
+    assignedHome(f)
+    const destination=friendlyTarget(f)
+    Object.assign(destination,{officers:[{name:'測試武將',role:'officer'}],officerCount:1})
+    if(kind==='invalidated-source')destination.officerTroopAllocations=[{name:'測試武將',troops:50}]
+    const army=queueMarch(store,{from:source.id,route:f.route,troops:123,food:500,gold:17,officerNames:['關羽']})
+    if(kind==='invalidated-source')delete store.state.cities[source.id].officerTroopAllocations
+    advanceMarchArmies(store,days)
+    assert.equal(army.status,'relocated')
+    assert.equal(store.state.cities[target.id].troops,323)
+    assert.equal(Object.hasOwn(store.state.cities[source.id],'officerTroopAllocations'),false)
+    assert.equal(Object.hasOwn(store.state.cities[target.id],'officerTroopAllocations'),false)
+  }
+})
