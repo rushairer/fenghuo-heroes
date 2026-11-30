@@ -79,3 +79,14 @@ test('persisted known zero balances do not invent positive allocations or surviv
   city.knownZeroTroopOfficers.push('不存在')
   assert.equal(cityTroopBreakdown(store,'home').status,'invalid-roster')
 })
+
+
+test('malformed persisted zero records are rejected even when total is zero or roster empty',()=>{
+  const store=fixture()
+  store.state.cities.home.knownZeroTroopOfficers=['不存在']
+  store.state.cities.other.knownZeroTroopOfficers=['不存在']
+  for(const id of ['home','other']){
+    assert.equal(cityTroopBreakdown(store,id).status,'invalid-roster')
+    assert.equal(cityTroopBreakdown(store,id).assigned,null)
+  }
+})

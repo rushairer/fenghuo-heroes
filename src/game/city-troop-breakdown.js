@@ -49,6 +49,7 @@ export function cityTroopBreakdown(store,cityId){
       return result('invalid-roster')
     if(!deployed.length)stationed.push({name:row.name,troops:null})
   }
+  if(!validKnownZeroTroopOfficers(city))return result('invalid-roster')
   // A zero sum of nonnegative soldier balances determines every stationed
   // officer's balance, but says nothing about soldiers already on the map.
   if(total===0)return result('derived-zero-total',stationed.map(row=>({...row,troops:0})),0,0)
@@ -56,7 +57,6 @@ export function cityTroopBreakdown(store,cityId){
   // This is an accounting inference, not proof of an original reserve UI.
   if(city.officers.length===0&& !armies.some(army=>army?.from===cityId))
     return result('derived-empty-roster',[],0,total)
-  if(!validKnownZeroTroopOfficers(city))return result('invalid-roster')
   // Do not trust a persisted allocation while the city's dispatch ledger
   // is active, even if an old or externally edited save retained it.
   if(city.knownZeroTroopOfficers&&!armies.some(army=>army?.from===cityId||

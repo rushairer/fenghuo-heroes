@@ -2,7 +2,7 @@ import { WORLD_H, WORLD_W, cityWorldPoint } from './world.js'
 import { MARCH_RUNTIME_PROJECTION } from './march-runtime-projection.js'
 import { openingOfficerListForCity } from './officer-roster.js'
 import { nextArmyIdentity } from './army-identity.js'
-import { withoutKnownZeroTroops } from './city-troop-breakdown.js'
+import { cityTroopBreakdown, withoutKnownZeroTroops } from './city-troop-breakdown.js'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
@@ -437,10 +437,25 @@ function trySettleCanonicalOwnedCity(store,army){
       state.cities={...state.cities,[id]:{...withoutKnownZeroTroops(target),...balances}}
     }
   }else{
+    const arrived={...withoutKnownZeroTroops(target),...balances,officers:[...target.officers,...people],
+      officerCount:target.officerCount+people.length}
+    // A fed officer-only arrival adds no soldiers. Preserve known destination
+    // zeros and record the arriving officers as zero in this ledger projection.
+    // Do not infer reassignment of any existing soldiers or trust an active
+    // destination dispatch ledger.
+    if(army.troops===0&&army.starving===false&&army.lastTurnStarvingDays===0&&
+      army.starvingDaysTotal===0&&validBalance(target.troops)&&target.troops>0&&
+      !readArmies(store).some(other=>other!==army&&(other.from===id||
+        (Array.isArray(other.officerNames)&&other.officerNames.some(name=>
+          target.officers.some(row=>row?.name===name)))))){
+      const breakdown=cityTroopBreakdown(store,id)
+      if(!['invalid-roster','unverified'].includes(breakdown.status)){
+        arrived.knownZeroTroopOfficers=[...breakdown.officers.filter(row=>row.troops===0).map(row=>row.name),...names]
+      }
+    }
     state.cities={...state.cities,
       [army.from]:{...withoutKnownZeroTroops(source),officers:remaining,officerCount:remaining.length},
-      [id]:{...withoutKnownZeroTroops(target),...balances,officers:[...target.officers,...people],
-        officerCount:target.officerCount+people.length},
+      [id]:arrived,
     }
   }
   return id

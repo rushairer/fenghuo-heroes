@@ -5,6 +5,7 @@ import { StrategyScene } from '../src/scenes/strategy-full-map.js'
 import { buildCanonicalRuntimeMap } from '../src/game/canonical-map-profile.js'
 import { advanceMarchArmies, queueMarch, dailyFoodFor } from '../src/game/march.js'
 import { stationedOfficerListForCity } from '../src/game/officer-roster.js'
+import { cityTroopBreakdown } from '../src/game/city-troop-breakdown.js'
 import { cityWorldPoint } from '../src/game/world.js'
 import { MARCH_RUNTIME_PROJECTION } from '../src/game/march-runtime-projection.js'
 import { completeCanonicalMapEvidence } from './fixtures/canonical-map-evidence.mjs'
@@ -454,5 +455,42 @@ test('owned-city relocation is atomic in both persistence paths',()=>{
     assert.equal(store.state.cities[target.id].food,590-days)
     assert.equal(store.state.cities[source.id].officerCount,1)
     assert.equal(store.state.cities[target.id].officerCount,1)
+  }
+})
+
+
+test('fed zero-troop owned-city arrival preserves destination zeros and makes arrivals known-zero across reload',()=>{
+  const f=setup(),{store,source,target,days}=f
+  const destination=friendlyTarget(f)
+  Object.assign(destination,{officers:[{name:'測試武將',role:'officer'}],officerCount:1,knownZeroTroopOfficers:['測試武將']})
+  const army=dispatch(f)
+  const before=structuredClone(store.state),cities=store.state.cities
+  f.storage.fail=true
+  assert.throws(()=>advanceMarchArmies(store,days),/storage failure/)
+  assert.deepEqual(store.state,before)
+  assert.equal(store.state.cities,cities)
+  f.storage.fail=false
+  advanceMarchArmies(store,days)
+  assert.equal(army.status,'relocated')
+  assert.equal(store.state.cities[target.id].troops,200)
+  assert.equal(store.state.cities[source.id].troops,before.cities[source.id].troops)
+  assert.deepEqual(store.state.cities[target.id].knownZeroTroopOfficers,['測試武將','關羽'])
+  assert.equal(cityTroopBreakdown(store,target.id).unassigned,200)
+  const loaded=new GameStore(f.storage,f.options)
+  assert.equal(loaded.load(),true)
+  assert.equal(cityTroopBreakdown(loaded,target.id).unassigned,200)
+})
+
+test('starved or active destination arrivals do not establish a zero allocation ledger',()=>{
+  for(const kind of ['starved','active']){
+    const f=setup(),{store,source,target,days}=f
+    const destination=friendlyTarget(f)
+    Object.assign(destination,{officers:[{name:'測試武將',role:'officer'}],officerCount:1,knownZeroTroopOfficers:['測試武將']})
+    const army=queueMarch(store,{from:source.id,route:f.route,troops:0,food:kind==='starved'?0:500,gold:0,officerNames:['關羽']})
+    if(kind==='active')store.state.armies.push({id:'army-existing',faction:'liu',from:target.id,...f.route[0],status:'waiting',officerNames:['測試武將']})
+    advanceMarchArmies(store,days)
+    assert.equal(army.status,'relocated',kind)
+    assert.equal(Object.hasOwn(store.state.cities[target.id],'knownZeroTroopOfficers'),false,kind)
+    assert.equal(cityTroopBreakdown(store,target.id).assigned,null,kind)
   }
 })
