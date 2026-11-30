@@ -1,3 +1,5 @@
+import { stationedOfficerTroops } from './city-troop-breakdown.js'
+
 export const OFFICER_STATUS_FIELDS = Object.freeze([
   Object.freeze({ id:'level', label:'水平' }),
   Object.freeze({ id:'rank', label:'官職' }),
@@ -115,4 +117,14 @@ export function officerStatusProjection(row) {
     ...status,
     evidence:'name-role-only; status-labels-zh-frame',
   })
+}
+
+// Keep battle/name-only projections independent of city balances. Only the
+// city drilldown can prove a stationed officer's current zero balance.
+export function officerStatusProjectionForCity(store,cityId,row){
+  const projection=officerStatusProjection(row)
+  if(!projection)return null
+  const troops=stationedOfficerTroops(store,cityId,row.name)
+  return troops===null?projection:Object.freeze({...projection,troops,
+    evidence:'derived-city-troop-balance; other-status-values-unverified'})
 }

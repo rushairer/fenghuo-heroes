@@ -7,6 +7,7 @@ import { TARGET_INSPECTION_PALETTE, drawTargetHillCluster, drawTargetInspectionF
 import { inspectionCommandItems, inspectionCommandPath, isInspectionConfirmButton } from '../game/inspection-command-parity.js'
 import { inspectionActionDraftStatus, inspectionActionDraftSummary, inspectionDraftCommand, newInspectionActionDraft, transitionInspectionActionDraft } from '../game/inspection-action-draft.js'
 import { canonicalInspectionTransferStatus, commitInspectionTransfer, inspectionTransferDraftSummary, newInspectionTransferDraft, transitionInspectionTransferDraft } from '../game/inspection-transfer-draft.js'
+import { cityTroopBreakdown } from '../game/city-troop-breakdown.js'
 import { newRecruitmentDraft, recruitmentDraftStatus, transitionRecruitmentDraft } from '../game/recruitment-draft.js'
 import { adjustTaxRate } from '../game/tax-parity.js'
 import { domesticPlanForCity, isDomesticPlanCommand } from '../game/domestic-plan.js'
@@ -599,7 +600,9 @@ export class StrategyScene{
     }else{
       r.text('現役兵：—　後備兵：—',160,95,8,'#e5d4ac','center')
       r.text('調整對象：'+d.officerName,160,114,9,COLORS.cyan,'center')
-      r.text('↑↓ 選武將；個別兵力與上限未校準',160,133,6.5,'#bfa681','center')
+      const breakdown=cityTroopBreakdown(store,d.cityId)
+      const current=breakdown.officers.find(row=>row.name===d.officerName)?.troops??'—'
+      r.text('目前兵力：'+current+'　↑↓ 選武將',160,133,6.5,'#bfa681','center')
       r.text(d.cityAssignmentVerified?'城內配屬已校準':'暫定勢力名冊',160,148,6,'#bfa681','center')
     }
     r.text(this.recruitmentError||'僅準備預覽，不會執行徵兵',160,165,7,this.recruitmentError?'#ed9a83':'#bfa681','center')

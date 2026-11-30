@@ -79,3 +79,7 @@ It only restores the evidence-backed field vocabulary and interaction structure.
 - 關羽 frame (`三國誌列博_003.JPG`): https://pimg.1px.tw/fung2008/dbf73972b31d017d3c3b8582f7598f98.jpg
 
 These are direct displayed Chinese-language UI references, not opening-state captures. The level-18 characters are progressed campaign examples; their stats MUST NOT be used as 189 starting values. Frame geometry is projected approximately from the published 640px-wide images. The repository retains only URLs, independently implemented geometry and visible field labels, not the images.
+
+### Runtime troop field exception
+
+The city drilldown may now display 0 in 兵力 when a source-backed, consistent city ledger has zero aggregate soldiers and the officer is stationed there. This is a nonnegative-balance deduction, not a transcribed original officer value. Positive splits, deployed officers, scaffold placement and other status values remain unknown. Name-only and battle projections remain unchanged.

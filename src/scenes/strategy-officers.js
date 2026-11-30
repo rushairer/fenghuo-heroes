@@ -5,7 +5,7 @@ import { CITY_STATUS_PAGE_SIZE, cityStatusRows, cityStatusScrollOffset } from '.
 import { mdButton } from '../game/input.js'
 import { cityWorldPoint } from '../game/world.js'
 import { drawStrategyPanel } from '../game/ui-art.js'
-import { OFFICER_STATUS_FIELDS, stationedOfficerListForCity, officerStatusProjection } from '../game/officer-roster.js'
+import { OFFICER_STATUS_FIELDS, stationedOfficerListForCity, officerStatusProjectionForCity } from '../game/officer-roster.js'
 import { StrategyScene as InfoStrategyScene } from './strategy-info.js'
 
 const OFFICER_PAGE_SIZE=8
@@ -174,7 +174,7 @@ export class StrategyScene extends InfoStrategyScene {
     if(b!=='C')return
     const row=rows[this.officerListCursor]
     if(!row){this.app.audio.alert();return}
-    this.officerStatusRow=officerStatusProjection(row)
+    this.officerStatusRow=officerStatusProjectionForCity(this.app.store,this.officerListCity,row)
     this.view='officer-status'
     this.app.audio.confirm()
   }
@@ -204,7 +204,7 @@ export class StrategyScene extends InfoStrategyScene {
     const next=current<0?Math.max(0,Math.min(this.officerListCursor,rows.length-1)):
       (current+rows.length+(b==='UP'?-1:1))%rows.length
     this.officerListCursor=next
-    this.officerStatusRow=officerStatusProjection(rows[next])
+    this.officerStatusRow=officerStatusProjectionForCity(this.app.store,this.officerListCity,rows[next])
     this.app.audio.move()
   }
 
@@ -375,6 +375,6 @@ export class StrategyScene extends InfoStrategyScene {
     r.text('—',304,170,11,ink,'right')
     r.text('—',304,194,11,ink,'right')
     // Non-original diagnostics remain outside the measured content area.
-    r.text('數值／畫像未校準　↑↓ 武將切換　B 返回',160,218,4.5,'#d7d7d7','center')
+    r.text(row.troops===0?'零兵力推導；其餘未校準　↑↓ 切換　B 返回':'數值／畫像未校準　↑↓ 武將切換　B 返回',160,218,4.5,'#d7d7d7','center')
   }
 }
