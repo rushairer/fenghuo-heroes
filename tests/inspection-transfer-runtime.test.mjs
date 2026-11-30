@@ -4,6 +4,9 @@ import { GameStore } from '../src/game/store.js'
 import { StrategyScene } from '../src/scenes/strategy.js'
 import { buildCanonicalRuntimeMap } from '../src/game/canonical-map-profile.js'
 import { stationedOfficerListForCity } from '../src/game/officer-roster.js'
+import { cityTroopBreakdown } from '../src/game/city-troop-breakdown.js'
+import { queueMarch } from '../src/game/march.js'
+import { cityWorldPoint } from '../src/game/world.js'
 import { newInspectionTransferDraft, transitionInspectionTransferDraft, commitInspectionTransfer } from '../src/game/inspection-transfer-draft.js'
 import { completeCanonicalMapEvidence } from './fixtures/canonical-map-evidence.mjs'
 import { canonical189TestScenarioFactory, completeCanonicalScenarioEvidence } from './fixtures/canonical-scenario-state.mjs'
@@ -47,7 +50,7 @@ test('canonical zero-soldier inspection transfer moves one real row without chan
   const result=commitInspectionTransfer(store,draft)
   assert.equal(result.effectApplied,true)
   assert.deepEqual(store.state.cities[source],{...before.cities[source],officers:before.cities[source].officers.filter(row=>row.name!=='關羽'),officerCount:1})
-  assert.deepEqual(store.state.cities[target],{...before.cities[target],officers:[...before.cities[target].officers,person],officerCount:before.cities[target].officerCount+1})
+  assert.deepEqual(store.state.cities[target],{...before.cities[target],officers:[...before.cities[target].officers,person],officerCount:before.cities[target].officerCount+1,knownZeroTroopOfficers:['關羽']})
   assert.equal(store.state.cities[target].officers.at(-1),person)
   assert.equal(store.state.month,before.month)
   assert.deepEqual(stationedOfficerListForCity(store,source).rows.map(row=>row.name),['張飛'])
@@ -100,4 +103,46 @@ test('production transfer scene preserves reviewed draft on save failure, then c
   assert.equal(scene.transferDraft,null)
   assert.equal(store.state.cities[source].officerCount,1)
   assert.equal(store.state.cities[f.target].officerCount,1)
+})
+
+test('a proven zero-soldier officer can transfer again from a positive city without guessing other allocations',()=>{
+  const f=setup(),{store,source,target}=f
+  // Give the receiving city a second stationed officer so the return
+  // command can preserve its garrison. Its personal balance stays unknown.
+  Object.assign(store.state.cities[target],{officers:[{name:'測試武將',role:'officer'}],officerCount:1})
+  const initial=structuredClone(store.state.cities)
+  commitInspectionTransfer(store,review(f))
+  const projected=cityTroopBreakdown(store,target)
+  assert.equal(projected.status,'partial-known-zero')
+  assert.equal(projected.officers.find(r=>r.name==='關羽').troops,0)
+  assert.equal(projected.officers.find(r=>r.name==='測試武將').troops,null)
+  const loaded=new GameStore(f.storage,f.options)
+  assert.equal(loaded.load(),true)
+  assert.equal(cityTroopBreakdown(loaded,target).status,'partial-known-zero')
+  const back=newInspectionTransferDraft(loaded,target)
+  const draft={...back,phase:'review',officerIndex:back.candidates.findIndex(r=>r.name==='關羽'),
+    destinationIndex:back.destinations.findIndex(r=>r.id===source)}
+  commitInspectionTransfer(loaded,draft)
+  for(const id of [source,target])assert.equal(loaded.state.cities[id].troops,initial[id].troops)
+  assert.equal(cityTroopBreakdown(loaded,target).officers[0].troops,null)
+  assert.equal(cityTroopBreakdown(loaded,source).assigned,0)
+})
+
+test('march dispatch invalidates persisted allocation and restores it on failed save',()=>{
+  const f=setup(),{store,target}=f
+  Object.assign(store.state.cities[target],{officers:[{name:'測試武將',role:'officer'}],officerCount:1})
+  commitInspectionTransfer(store,review(f))
+  store.finishCurrentTurn()
+  const start=cityWorldPoint(store.mapProfile.cityById[target])
+  const order={from:target,route:[start,{x:start.x+1,y:start.y}],troops:100,food:10,gold:0,officerNames:['關羽']}
+  const city=store.state.cities[target],before=structuredClone(store.state),raw=f.storage.raw
+  f.storage.fail=true
+  assert.throws(()=>queueMarch(store,order),/storage failure/)
+  assert.deepEqual(store.state,before)
+  assert.deepEqual(city.knownZeroTroopOfficers,['關羽'])
+  assert.equal(f.storage.raw,raw)
+  f.storage.fail=false
+  queueMarch(store,order)
+  assert.equal(Object.hasOwn(city,'knownZeroTroopOfficers'),false)
+  assert.equal(cityTroopBreakdown(store,target).assigned,null)
 })

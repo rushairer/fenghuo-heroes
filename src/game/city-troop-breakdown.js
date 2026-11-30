@@ -5,6 +5,23 @@ const count=value=>Number.isSafeInteger(value)&&value>=0
 const nameOf=row=>typeof row==='string'?row:row?.name
 const validName=name=>typeof name==='string'&&name.length>0&&name.trim()===name
 
+// A narrow persisted ledger records only proven zero balances. Positive
+// allocations are never inferred. Any march that could reallocate soldiers
+// invalidates the ledger at the city mutation boundary.
+export function validKnownZeroTroopOfficers(city){
+  if(!Object.hasOwn(city,'knownZeroTroopOfficers'))return true
+  const names=city.knownZeroTroopOfficers
+  return Array.isArray(names)&&names.length>0&&new Set(names).size===names.length&&
+    names.every(name=>validName(name)&&Array.isArray(city.officers)&&
+      city.officers.filter(row=>row?.name===name).length===1)
+}
+
+export function withoutKnownZeroTroops(city){
+  const next={...city}
+  delete next.knownZeroTroopOfficers
+  return next
+}
+
 export function cityTroopBreakdown(store,cityId){
   const state=store?.state,city=state?.cities?.[cityId]
   const total=count(city?.troops)?city.troops:null
@@ -39,6 +56,16 @@ export function cityTroopBreakdown(store,cityId){
   // This is an accounting inference, not proof of an original reserve UI.
   if(city.officers.length===0&& !armies.some(army=>army?.from===cityId))
     return result('derived-empty-roster',[],0,total)
+  if(!validKnownZeroTroopOfficers(city))return result('invalid-roster')
+  // Do not trust a persisted allocation while the city's dispatch ledger
+  // is active, even if an old or externally edited save retained it.
+  if(city.knownZeroTroopOfficers&&!armies.some(army=>army?.from===cityId||
+    army?.officerNames?.some?.(name=>city.officers.some(row=>row.name===name)))){
+    const known=new Set(city.knownZeroTroopOfficers)
+    const rows=stationed.map(row=>({...row,troops:known.has(row.name)?0:null}))
+    if(rows.every(row=>row.troops===0))return result('known-zero-officers',rows,0,total)
+    return result('partial-known-zero',rows)
+  }
   return result('unknown-split',stationed)
 }
 

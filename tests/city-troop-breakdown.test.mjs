@@ -64,3 +64,18 @@ test('production city officer status shows only derived troops and follows live 
   assert.equal(officerStatusProjection({name:'關羽',role:'武將'}).troops,null)
   assert.equal(officerStatusProjectionForCity(store,'home',null),null)
 })
+
+test('persisted known zero balances do not invent positive allocations or survive active dispatch',()=>{
+  const store=fixture(123),city=store.state.cities.home
+  city.knownZeroTroopOfficers=['關羽']
+  assert.equal(cityTroopBreakdown(store,'home').status,'partial-known-zero')
+  assert.equal(stationedOfficerTroops(store,'home','關羽'),0)
+  assert.equal(stationedOfficerTroops(store,'home','張飛'),null)
+  city.knownZeroTroopOfficers.push('張飛')
+  assert.equal(cityTroopBreakdown(store,'home').unassigned,123)
+  store.state.armies=[{from:'home',faction:'liu',officerNames:['張飛']}]
+  assert.equal(stationedOfficerTroops(store,'home','關羽'),null)
+  store.state.armies=[]
+  city.knownZeroTroopOfficers.push('不存在')
+  assert.equal(cityTroopBreakdown(store,'home').status,'invalid-roster')
+})

@@ -1,4 +1,5 @@
 import { openingOfficerListForCity } from './officer-roster.js'
+import { cityTroopBreakdown, stationedOfficerTroops, withoutKnownZeroTroops } from './city-troop-breakdown.js'
 
 // The Chinese original exposes 調動. The draft remains read-only; a narrow
 // canonical zero-garrison settlement is an explicit engineering projection.
@@ -149,7 +150,7 @@ export function canonicalInspectionTransferStatus(store,draft){
   if(!person||openingOfficerListForCity(store,sourceId).rows.some(row=>row.name===name&&row.role==='君主')){
     return fail('暫只支援非君主武將調動。')
   }
-  if(source.troops!==0)return fail('出發城仍有士兵；武將個別兵力分配未校準，暫不能調動。')
+  if(stationedOfficerTroops(store,sourceId,name)!==0)return fail('武將個別兵力未確認為零，暫不能調動。')
   const allRows=Object.values(state.cities).flatMap(city=>Array.isArray(city.officers)?city.officers:[])
   if(allRows.filter(row=>(typeof row==='string'?row:row?.name)===name).length!==1){
     return fail('武將歸屬不唯一。')
@@ -175,10 +176,24 @@ export function commitInspectionTransfer(store,draft){
   const remaining=source.officers.filter(row=>row!==person)
   const arrived=[...target.officers,person]
   const previousCities=state.cities,previousLog=Array.isArray(state.log)?[...state.log]:state.log
+  // Moving a proven zero-soldier officer does not alter either city total.
+  // Preserve that fact for later transfers, without assigning any unknown
+  // soldiers. A city with deployed officers must remain conservative.
+  const zeros=id=>cityTroopBreakdown(store,id).officers.filter(row=>row.troops===0).map(row=>row.name)
+  const sourceZeros=zeros(summary.sourceId).filter(name=>name!==person.name)
+  const targetZeros=[...zeros(summary.destinationId),person.name]
+  const withZeros=(city,id,names)=>{
+    const next=withoutKnownZeroTroops(city)
+    const active=(state.armies??[]).some(army=>army?.from===id||
+      army?.officerNames?.some?.(name=>city.officers.some(row=>row.name===name)))
+    if(Number.isSafeInteger(city.troops)&&city.troops>0&&!active&&names.length)
+      next.knownZeroTroopOfficers=names
+    return next
+  }
   try{
     state.cities={...previousCities,
-      [summary.sourceId]:{...source,officers:remaining,officerCount:remaining.length},
-      [summary.destinationId]:{...target,officers:arrived,officerCount:arrived.length}}
+      [summary.sourceId]:withZeros({...source,officers:remaining,officerCount:remaining.length},summary.sourceId,sourceZeros),
+      [summary.destinationId]:withZeros({...target,officers:arrived,officerCount:arrived.length},summary.destinationId,targetZeros)}
     store.addLog(summary.officerName+' 調動至 '+summary.destinationName+'（暫定結算）。')
     store.save()
   }catch(error){
@@ -186,5 +201,5 @@ export function commitInspectionTransfer(store,draft){
     state.log=previousLog
     throw error
   }
-  return Object.freeze({...summary,effectApplied:true,effectEvidence:'provisional-zero-garrison-relocation'})
+  return Object.freeze({...summary,effectApplied:true,effectEvidence:'provisional-zero-soldier-officer-relocation'})
 }

@@ -3,6 +3,7 @@ import { FACTION_BY_ID } from './data.js'
 import { armyIdentityErrors } from './army-identity.js'
 import { transportLedgerErrors } from './transport-runtime.js'
 import { isDomesticPlanCommand, validDomesticPlan } from './domestic-plan.js'
+import { validKnownZeroTroopOfficers } from './city-troop-breakdown.js'
 
 // Validation precedes assigning an untrusted browser save to GameStore.
 // This is a structural compatibility gate, NOT canonical scenario evidence.
@@ -68,6 +69,7 @@ export function validateSavedGameState(state,mapProfile){
         Object.entries(city.domesticPlans).some(([id,plan])=>!isDomesticPlanCommand(id)||!validDomesticPlan(plan)))){
         errors.push('invalid-domestic-plans:'+id)
       }
+      if(!validKnownZeroTroopOfficers(city))errors.push('invalid-known-zero-officers:'+id)
       if(city.officers!=null&&!Array.isArray(city.officers)){
         errors.push('invalid-officers:'+id)
       }

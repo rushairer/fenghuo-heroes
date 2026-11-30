@@ -2,6 +2,7 @@ import { WORLD_H, WORLD_W, cityWorldPoint } from './world.js'
 import { MARCH_RUNTIME_PROJECTION } from './march-runtime-projection.js'
 import { openingOfficerListForCity } from './officer-roster.js'
 import { nextArmyIdentity } from './army-identity.js'
+import { withoutKnownZeroTroops } from './city-troop-breakdown.js'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
@@ -257,10 +258,12 @@ export function queueMarch(store, {
   const hadLog=Object.hasOwn(state,'log')
   const oldLog=Array.isArray(state.log)?[...state.log]:state.log
   const previousResources={troops:source.troops,food:source.food,gold:source.gold}
+  const hadKnownZero=Object.hasOwn(source,'knownZeroTroopOfficers'),previousKnownZero=source.knownZeroTroopOfficers
   let army
   try{
     const armies=ensureMarchState(store)
     state.nextArmyId=identity.nextArmyId
+    delete source.knownZeroTroopOfficers
     source.troops-=nTroops
     source.food-=nFood
     source.gold-=nGold
@@ -289,6 +292,7 @@ export function queueMarch(store, {
     store.save()
   }catch(error){
     Object.assign(source,previousResources)
+    if(hadKnownZero)source.knownZeroTroopOfficers=previousKnownZero
     if(hadArmies){
       if(Array.isArray(originalArmies))originalArmies.length=oldArmyCount
       state.armies=originalArmies
@@ -430,12 +434,12 @@ function trySettleCanonicalOwnedCity(store,army){
   // Copy-on-write lets both march persistence wrappers restore city records.
   if(home){
     if(army.gold||army.food||army.troops){
-      state.cities={...state.cities,[id]:{...target,...balances}}
+      state.cities={...state.cities,[id]:{...withoutKnownZeroTroops(target),...balances}}
     }
   }else{
     state.cities={...state.cities,
-      [army.from]:{...source,officers:remaining,officerCount:remaining.length},
-      [id]:{...target,...balances,officers:[...target.officers,...people],
+      [army.from]:{...withoutKnownZeroTroops(source),officers:remaining,officerCount:remaining.length},
+      [id]:{...withoutKnownZeroTroops(target),...balances,officers:[...target.officers,...people],
         officerCount:target.officerCount+people.length},
     }
   }
@@ -485,8 +489,8 @@ function tryOccupyEmptyCity(store,army){
   // Copy-on-write is required: both march transaction wrappers snapshot the
   // top-level state. Never mutate the original city records/roster arrays.
   state.cities={...state.cities,
-    [army.from]:{...source,officers:remaining,officerCount:remaining.length},
-    [id]:{...target,owner:army.faction,gold:army.gold,food:army.food,
+    [army.from]:{...withoutKnownZeroTroops(source),officers:remaining,officerCount:remaining.length},
+    [id]:{...withoutKnownZeroTroops(target),owner:army.faction,gold:army.gold,food:army.food,
       officers:[person],officerCount:1},
   }
   return id
