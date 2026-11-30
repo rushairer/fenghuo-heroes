@@ -96,7 +96,8 @@ export function transitionInspectionTransferDraft(store,draft,button){
     })
   }
   if(draft.phase==='destination')return Object.freeze({
-    status:'updated',draft:Object.freeze({...draft,phase:'review'}),
+    status:'updated',draft:Object.freeze({...draft,phase:'review',
+      reviewedTroops:stationedOfficerTroops(store,draft.sourceId,draft.candidates[draft.officerIndex].name)}),
   })
   const settlement=canonicalInspectionTransferStatus(store,draft)
   if(settlement===null)return Object.freeze({status:'preview-only',draft})
@@ -121,8 +122,8 @@ export function inspectionTransferDraftSummary(draft){
 
 
 // Null denotes an unsupported scenario, not permission to move a faction
-// roster entry. Only a zero-soldier source proves that no individually
-// assigned soldiers can be stranded by moving a named officer. HK manual
+// roster entry. A known personal balance is required; positive transfers
+// additionally require complete stationary accounting at both cities. HK manual
 // pp.16–19 describes city troops as assigned plus unassigned soldiers.
 export function canonicalInspectionTransferStatus(store,draft){
   const state=store?.state
@@ -150,7 +151,21 @@ export function canonicalInspectionTransferStatus(store,draft){
   if(!person||openingOfficerListForCity(store,sourceId).rows.some(row=>row.name===name&&row.role==='君主')){
     return fail('暫只支援非君主武將調動。')
   }
-  if(stationedOfficerTroops(store,sourceId,name)!==0)return fail('武將個別兵力未確認為零，暫不能調動。')
+  const sourceSplit=cityTroopBreakdown(store,sourceId),targetSplit=cityTroopBreakdown(store,destinationId)
+  const troops=sourceSplit.officers.find(row=>row.name===name)?.troops
+  if(!Number.isSafeInteger(troops)||troops<0)return fail('武將個別兵力未確認，暫不能調動。')
+  if((troops>0||Object.hasOwn(draft,'reviewedTroops'))&&draft.reviewedTroops!==troops)
+    return fail('武將兵力已變更，請返回重新核對。')
+  const complete=(city,split,id)=>split.unassigned!==null&&split.officers.length===city.officers.length&&
+    !(state.armies??[]).some(army=>army?.from===id||
+      army?.officerNames?.some?.(n=>city.officers.some(row=>row.name===String(n).trim())))
+  const sourceComplete=complete(source,sourceSplit,sourceId)
+  const targetComplete=complete(target,targetSplit,destinationId)
+  if((source.officerTroopAllocations&&!sourceComplete)||(target.officerTroopAllocations&&!targetComplete))
+    return fail('既有兵力帳目未能安全保留。')
+  if(!Number.isSafeInteger(target.troops)||target.troops<0)return fail('目的城兵力資料無效。')
+  if(troops>0&&(!sourceComplete||!targetComplete||source.troops<troops||
+    !Number.isSafeInteger(target.troops+troops)))return fail('兩城兵力帳目須完整且不超出有效範圍。')
   const allRows=Object.values(state.cities).flatMap(city=>Array.isArray(city.officers)?city.officers:[])
   if(allRows.filter(row=>(typeof row==='string'?row:row?.name)===name).length!==1){
     return fail('武將歸屬不唯一。')
@@ -164,7 +179,7 @@ export function canonicalInspectionTransferStatus(store,draft){
     Object.values(city.domesticPlans??{}).some(plan=>plan?.owner===store.humanFaction&&plan.officerName===name))){
     return fail('請先解除武將的每月委任。')
   }
-  return Object.freeze({ok:true,reason:''})
+  return Object.freeze({ok:true,reason:'',troops})
 }
 
 export function commitInspectionTransfer(store,draft){
@@ -176,9 +191,12 @@ export function commitInspectionTransfer(store,draft){
   const remaining=source.officers.filter(row=>row!==person)
   const arrived=[...target.officers,person]
   const previousCities=state.cities,previousLog=Array.isArray(state.log)?[...state.log]:state.log
-  // Moving a proven zero-soldier officer does not alter either city total.
-  // Preserve that fact for later transfers, without assigning any unknown
-  // soldiers. A city with deployed officers must remain conservative.
+  // Transfer only the known personal balance. Preserve complete explicit
+  // allocations on either side, or the existing partial zero projection.
+  // No original timing, fee, soldier capacity or reserve rule is inferred.
+  const troops=check.troops
+  const sourceSplit=cityTroopBreakdown(store,summary.sourceId)
+  const targetSplit=cityTroopBreakdown(store,summary.destinationId)
   const zeros=id=>cityTroopBreakdown(store,id).officers.filter(row=>row.troops===0).map(row=>row.name)
   const sourceZeros=zeros(summary.sourceId).filter(name=>name!==person.name)
   const targetZeros=[...zeros(summary.destinationId),person.name]
@@ -190,16 +208,22 @@ export function commitInspectionTransfer(store,draft){
       next.knownZeroTroopOfficers=names
     return next
   }
+  const nextSource=withZeros({...source,troops:source.troops-troops,officers:remaining,officerCount:remaining.length},summary.sourceId,sourceZeros)
+  const nextTarget=withZeros({...target,troops:target.troops+troops,officers:arrived,officerCount:arrived.length},summary.destinationId,targetZeros)
+  const explicit=(city,rows)=>{
+    delete city.knownZeroTroopOfficers
+    city.officerTroopAllocations=rows.map(row=>({...row}))
+  }
+  if(troops>0||source.officerTroopAllocations)explicit(nextSource,sourceSplit.officers.filter(row=>row.name!==person.name))
+  if(troops>0||target.officerTroopAllocations)explicit(nextTarget,[...targetSplit.officers,{name:person.name,troops}])
   try{
-    state.cities={...previousCities,
-      [summary.sourceId]:withZeros({...source,officers:remaining,officerCount:remaining.length},summary.sourceId,sourceZeros),
-      [summary.destinationId]:withZeros({...target,officers:arrived,officerCount:arrived.length},summary.destinationId,targetZeros)}
-    store.addLog(summary.officerName+' 調動至 '+summary.destinationName+'（暫定結算）。')
+    state.cities={...previousCities,[summary.sourceId]:nextSource,[summary.destinationId]:nextTarget}
+    store.addLog(summary.officerName+' 調動至 '+summary.destinationName+(troops>0?'，所屬兵 '+troops:'')+'（暫定結算）。')
     store.save()
   }catch(error){
     state.cities=previousCities
     state.log=previousLog
     throw error
   }
-  return Object.freeze({...summary,effectApplied:true,effectEvidence:'provisional-zero-soldier-officer-relocation'})
+  return Object.freeze({...summary,effectApplied:true,transferredTroops:troops,effectEvidence:troops>0?'provisional-assigned-soldier-relocation':'provisional-zero-soldier-officer-relocation'})
 }

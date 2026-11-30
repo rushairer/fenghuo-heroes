@@ -283,3 +283,8 @@ The previous global enemy freeze has been superseded by a conservative swept-pat
 ### Recruitment current-balance read model
 
 The recipient step now shows a stationed officer's existing soldier balance when logically determined by a verified zero-total city. The assigned/unassigned projection is separate from the uncalibrated active/reserve fields. Recruitment remains preview-only; no guessed allocation, cost or capacity is applied.
+
+### Narrow assigned-soldier inspection transfer (engineering conservation projection)
+
+- [x] A reviewed canonical domestic transfer may relocate a known positive personal soldier balance only when both city splits are complete and no linked army is deployed. Transfer the exact reviewed balance with the real officer row, preserve both unassigned pools, other explicit balances and city gold/rice, reject stale amounts and unsafe sums, and save atomically. Zero-balance transfers also preserve existing complete explicit allocations. The review displays the soldier count; legacy unknown splits remain blocked. Regressions cover reload, stale and blocked settlement, and storage rollback.
+- [ ] The Chinese-edition transfer timing, accompanying soldier behavior, costs, eligibility and capacity remain uncalibrated. This is a provisional conservation transaction, not original-game proof. No original evidence or default canonical activation changed.

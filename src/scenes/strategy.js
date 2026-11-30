@@ -354,7 +354,8 @@ export class StrategyScene{
     }else if(result.status==='ready-to-commit'){
       try{
         const summary=commitInspectionTransfer(this.app.store,this.transferDraft)
-        this.message=summary.officerName+' 已調動至 '+summary.destinationName+'（暫定結算）。'
+        this.message=summary.officerName+' 已調動至 '+summary.destinationName+
+          (summary.transferredTroops>0?'，所屬兵 '+summary.transferredTroops:'')+'（暫定結算）。'
         this.messageReturnView='commands'
         this.transferDraft=null
         this.view='message'
@@ -721,6 +722,7 @@ export class StrategyScene{
       const settlement=canonicalInspectionTransferStatus(this.app.store,draft)
       r.text(settlement?.ok?'調動核對（暫定）':'準備命令預覽',160,83,9,COLORS.cyan,'center')
       r.text(actor.name+' → '+destination.name,160,112,9,'#e5d4ac','center')
+      if(draft.reviewedTroops!=null)r.text('所屬兵：'+draft.reviewedTroops,160,130,8,'#e5d4ac','center')
       r.text(settlement?.ok?'確認後調動；原版時序未校準':settlement?'條件未滿足，確認將顯示原因':'原版移動時序未校準，確認不會調動',160,146,6.5,'#bf9a72','center')
     }
     r.text(draft.cityAssignmentVerified?'城內配屬已校準':'勢力名冊代替城內配屬（暫定）',

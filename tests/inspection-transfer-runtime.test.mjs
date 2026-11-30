@@ -146,3 +146,57 @@ test('march dispatch invalidates persisted allocation and restores it on failed 
   assert.equal(Object.hasOwn(city,'knownZeroTroopOfficers'),false)
   assert.equal(cityTroopBreakdown(store,target).assigned,null)
 })
+
+function allocatedSetup(){
+  const f=setup()
+  Object.assign(f.store.state.cities[f.source],{troops:300,officerTroopAllocations:[
+    {name:'關羽',troops:123},{name:'張飛',troops:77}]})
+  return f
+}
+test('assigned soldiers accompany a reviewed officer while both city reserves remain unchanged',()=>{
+  const f=allocatedSetup(),{store,source,target}=f
+  const before=structuredClone(store.state.cities),draft=review(f)
+  assert.equal(draft.reviewedTroops,123)
+  const result=commitInspectionTransfer(store,draft)
+  assert.equal(result.transferredTroops,123)
+  assert.equal(store.state.cities[source].troops,177)
+  assert.equal(store.state.cities[target].troops,before[target].troops+123)
+  assert.equal(cityTroopBreakdown(store,source).unassigned,100)
+  assert.equal(cityTroopBreakdown(store,target).unassigned,before[target].troops)
+  assert.deepEqual(cityTroopBreakdown(store,source).officers,[{name:'張飛',troops:77}])
+  assert.deepEqual(cityTroopBreakdown(store,target).officers,[{name:'關羽',troops:123}])
+  for(const id of [source,target])for(const key of ['gold','food'])assert.equal(store.state.cities[id][key],before[id][key])
+  const loaded=new GameStore(f.storage,f.options)
+  assert.equal(loaded.load(),true)
+  assert.deepEqual(loaded.state.cities,store.state.cities)
+})
+test('positive transfer rejects stale soldier counts, unknown destination splits, active armies and overflow',()=>{
+  for(const kind of ['stale','unknown','active','overflow']){
+    const f=allocatedSetup(),draft=review(f),{store,source,target}=f
+    if(kind==='stale')store.state.cities[source].officerTroopAllocations[0].troops=124
+    if(kind==='unknown')Object.assign(store.state.cities[target],{officers:[{name:'測試武將',role:'officer'}],officerCount:1})
+    if(kind==='active')store.state.armies=[{from:target,faction:'liu',officerNames:[]}]
+    if(kind==='overflow')store.state.cities[target].troops=Number.MAX_SAFE_INTEGER
+    const before=structuredClone(store.state),raw=f.storage.raw
+    assert.throws(()=>commitInspectionTransfer(store,draft),undefined,kind)
+    assert.deepEqual(store.state,before)
+    assert.equal(f.storage.raw,raw)
+  }
+})
+test('positive transfer rolls back on storage failure and zero transfer preserves explicit balances',()=>{
+  const f=allocatedSetup(),{store,source,target}=f,draft=review(f)
+  const before=structuredClone(store.state),cities=store.state.cities,raw=f.storage.raw
+  f.storage.fail=true
+  assert.throws(()=>commitInspectionTransfer(store,draft),/storage failure/)
+  assert.deepEqual(store.state,before)
+  assert.equal(store.state.cities,cities)
+  assert.equal(f.storage.raw,raw)
+  f.storage.fail=false
+  commitInspectionTransfer(store,draft)
+  assert.throws(()=>commitInspectionTransfer(store,draft))
+  const z=allocatedSetup()
+  z.store.state.cities[z.source].officerTroopAllocations[0].troops=0
+  commitInspectionTransfer(z.store,review(z))
+  assert.equal(cityTroopBreakdown(z.store,z.source).officers[0].troops,77)
+  assert.equal(cityTroopBreakdown(z.store,z.target).officers[0].troops,0)
+})
