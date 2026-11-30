@@ -259,11 +259,13 @@ export function queueMarch(store, {
   const oldLog=Array.isArray(state.log)?[...state.log]:state.log
   const previousResources={troops:source.troops,food:source.food,gold:source.gold}
   const hadKnownZero=Object.hasOwn(source,'knownZeroTroopOfficers'),previousKnownZero=source.knownZeroTroopOfficers
+  const hadAllocation=Object.hasOwn(source,'officerTroopAllocations'),previousAllocation=source.officerTroopAllocations
   let army
   try{
     const armies=ensureMarchState(store)
     state.nextArmyId=identity.nextArmyId
     delete source.knownZeroTroopOfficers
+    delete source.officerTroopAllocations
     source.troops-=nTroops
     source.food-=nFood
     source.gold-=nGold
@@ -293,6 +295,7 @@ export function queueMarch(store, {
   }catch(error){
     Object.assign(source,previousResources)
     if(hadKnownZero)source.knownZeroTroopOfficers=previousKnownZero
+    if(hadAllocation)source.officerTroopAllocations=previousAllocation
     if(hadArmies){
       if(Array.isArray(originalArmies))originalArmies.length=oldArmyCount
       state.armies=originalArmies

@@ -5,9 +5,9 @@ const count=value=>Number.isSafeInteger(value)&&value>=0
 const nameOf=row=>typeof row==='string'?row:row?.name
 const validName=name=>typeof name==='string'&&name.length>0&&name.trim()===name
 
-// A narrow persisted ledger records only proven zero balances. Positive
-// allocations are never inferred. Any march that could reallocate soldiers
-// invalidates the ledger at the city mutation boundary.
+// The partial ledger records proven zero balances. A separate complete
+// allocation ledger records explicitly assigned soldiers, never guessed splits.
+// Existing march/transfer mutation boundaries invalidate both when uncertain.
 export function validKnownZeroTroopOfficers(city){
   if(!Object.hasOwn(city,'knownZeroTroopOfficers'))return true
   const names=city.knownZeroTroopOfficers
@@ -16,9 +16,27 @@ export function validKnownZeroTroopOfficers(city){
       city.officers.filter(row=>row?.name===name).length===1)
 }
 
+export function validOfficerTroopAllocations(city){
+  if(!Object.hasOwn(city,'officerTroopAllocations'))return true
+  const rows=city.officerTroopAllocations,roster=city.officers
+  if(Object.hasOwn(city,'knownZeroTroopOfficers')||!count(city.troops)||!Array.isArray(roster)||
+    city.officerCount!==roster.length||!Array.isArray(rows)||rows.length!==roster.length||!rows.length||
+    !roster.every(row=>validName(row?.name)&&['officer','ruler'].includes(row.role))||
+    new Set(roster.map(row=>row.name)).size!==roster.length)return false
+  const names=new Set(roster.map(row=>row.name))
+  let sum=0
+  for(const row of rows){
+    if(!row||!names.delete(row.name)||!count(row.troops))return false
+    sum+=row.troops
+    if(!count(sum)||sum>city.troops)return false
+  }
+  return names.size===0
+}
+
 export function withoutKnownZeroTroops(city){
   const next={...city}
   delete next.knownZeroTroopOfficers
+  delete next.officerTroopAllocations
   return next
 }
 
@@ -49,7 +67,15 @@ export function cityTroopBreakdown(store,cityId){
       return result('invalid-roster')
     if(!deployed.length)stationed.push({name:row.name,troops:null})
   }
-  if(!validKnownZeroTroopOfficers(city))return result('invalid-roster')
+  if(!validKnownZeroTroopOfficers(city)||!validOfficerTroopAllocations(city))return result('invalid-roster')
+  const active=armies.some(army=>army?.from===cityId||
+    army?.officerNames?.some?.(name=>city.officers.some(row=>row.name===String(name).trim())))
+  if(city.officerTroopAllocations&&!active){
+    const balances=new Map(city.officerTroopAllocations.map(row=>[row.name,row.troops]))
+    const rows=stationed.map(row=>({...row,troops:balances.get(row.name)}))
+    const assigned=rows.reduce((sum,row)=>sum+row.troops,0)
+    return result('explicit-allocation',rows,assigned,total-assigned)
+  }
   // A zero sum of nonnegative soldier balances determines every stationed
   // officer's balance, but says nothing about soldiers already on the map.
   if(total===0)return result('derived-zero-total',stationed.map(row=>({...row,troops:0})),0,0)

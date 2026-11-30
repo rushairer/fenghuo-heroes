@@ -8,6 +8,7 @@ import { inspectionCommandItems, inspectionCommandPath, isInspectionConfirmButto
 import { inspectionActionDraftStatus, inspectionActionDraftSummary, inspectionDraftCommand, newInspectionActionDraft, transitionInspectionActionDraft } from '../game/inspection-action-draft.js'
 import { canonicalInspectionTransferStatus, commitInspectionTransfer, inspectionTransferDraftSummary, newInspectionTransferDraft, transitionInspectionTransferDraft } from '../game/inspection-transfer-draft.js'
 import { cityTroopBreakdown } from '../game/city-troop-breakdown.js'
+import { newTroopAllocationDraft, commitTroopAllocation } from '../game/troop-allocation.js'
 import { newRecruitmentDraft, recruitmentDraftStatus, transitionRecruitmentDraft } from '../game/recruitment-draft.js'
 import { adjustTaxRate } from '../game/tax-parity.js'
 import { domesticPlanForCity, isDomesticPlanCommand } from '../game/domestic-plan.js'
@@ -164,6 +165,7 @@ export class StrategyScene{
   }
   beginRecruitmentDraft(){
     try{
+      this.troopAllocationDraft=null
       this.recruitmentDraft=newRecruitmentDraft(this.app.store,this.targetCity)
       this.recruitmentError=''
       this.view='recruit-draft'
@@ -178,6 +180,35 @@ export class StrategyScene{
   }
   updateRecruitmentDraft(button){
     if(!this.recruitmentDraft){this.view='commands';return}
+    if(this.troopAllocationDraft){
+      const d=this.troopAllocationDraft
+      if(button==='B'){this.troopAllocationDraft=null;this.recruitmentError='';this.app.audio.cancel();return}
+      if(button==='UP'||button==='DOWN'){
+        this.troopAllocationIndex=(this.troopAllocationIndex+(button==='UP'?-1:1)+d.officers.length)%d.officers.length
+        this.troopAllocationAmount=d.officers[this.troopAllocationIndex].troops
+      }else if(button==='A'){this.troopAllocationStep=this.troopAllocationStep===1?100:1}
+      else if(button==='LEFT'||button==='RIGHT'){
+        const max=d.officers[this.troopAllocationIndex].troops+d.unassigned
+        this.troopAllocationAmount=Math.max(0,Math.min(max,this.troopAllocationAmount+(button==='LEFT'?-1:1)*this.troopAllocationStep))
+      }else if(button==='C'){
+        try{
+          commitTroopAllocation(this.app.store,d,d.officers[this.troopAllocationIndex].name,this.troopAllocationAmount)
+          this.troopAllocationDraft=null;this.recruitmentDraft=null;this.recruitmentError=''
+          this.message='所屬兵分配已保存（暫定）；不增加兵力，不扣金。'
+          this.messageReturnView='commands';this.view='message';this.app.audio.confirm()
+        }catch(error){this.recruitmentError=error.message;this.app.audio.alert()}
+        return
+      }else return
+      this.recruitmentError='';this.app.audio.move();return
+    }
+    if(button==='A'&&this.recruitmentDraft.phase==='amount'){
+      try{
+        this.troopAllocationDraft=newTroopAllocationDraft(this.app.store,this.recruitmentDraft.cityId)
+        this.troopAllocationIndex=0;this.troopAllocationAmount=this.troopAllocationDraft.officers[0].troops
+        this.troopAllocationStep=100;this.recruitmentError='';this.app.audio.confirm()
+      }catch(error){this.recruitmentError=error.message;this.app.audio.alert()}
+      return
+    }
     const result=transitionRecruitmentDraft(this.app.store,this.recruitmentDraft,button)
     this.recruitmentDraft=result.draft
     this.recruitmentError=result.reason??''
@@ -557,7 +588,7 @@ export class StrategyScene{
     this.resetForActiveTurn()
     return true
   }
-  resetForActiveTurn(){this.recruitmentDraft=null;this.recruitmentError='';this.view='map';this.stage=this.app.store.mode==='inspection'?'survey':'march';this.category=this.app.store.inspectionCategoryForActive()??'domestic';this.menuIndex=0;this.commandSubmenu=[];this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.taxRateDraft=0;this.taxRateOriginal=null;this.transportSource=null;this.transportDestination=null;this.transportHint='';this.transportLoadIndex=0;this.actionDraft=null;this.transferDraft=null;this.messageReturnView='map';this.targetCity=null;this.marchFrom=null;this.snapCursorToOwnedCity()}
+  resetForActiveTurn(){this.troopAllocationDraft=null;this.recruitmentDraft=null;this.recruitmentError='';this.view='map';this.stage=this.app.store.mode==='inspection'?'survey':'march';this.category=this.app.store.inspectionCategoryForActive()??'domestic';this.menuIndex=0;this.commandSubmenu=[];this.infoReturnView='map';this.infoCommandCity=null;this.infoCommandBrowse=false;this.taxRateDraft=0;this.taxRateOriginal=null;this.transportSource=null;this.transportDestination=null;this.transportHint='';this.transportLoadIndex=0;this.actionDraft=null;this.transferDraft=null;this.messageReturnView='map';this.targetCity=null;this.marchFrom=null;this.snapCursorToOwnedCity()}
   snapCursorToOwnedCity(){const store=this.app.store,city=this.mapCities().find((c)=>store.state.cities[c.id].owner===store.humanFaction);if(city){const p=cityWorldPoint(city);store.setCursor(p.x,p.y)}}
   draw(){if(!this.app.store.hasGame())return;const r=this.app.r;r.clear('#8f6f43');this.drawWorld();this.drawDialog();if(this.view==='category')this.drawCategory();if(this.view==='presentation-settings')this.drawPresentationSettings();if(this.view==='target')this.drawTargetHint();if(this.view==='commands')this.drawCommands();if(this.view==='recruit-draft')this.drawRecruitmentDraft();if(this.view==='action-draft')this.drawActionDraft();if(this.view==='transfer-draft')this.drawTransferDraft();if(this.view==='tax-rate')this.drawTaxRate();if(this.view==='transport-target')this.drawTransportTargetHint();if(this.view==='transport-load')this.drawTransportLoad();if(this.view==='message')this.drawMessage();if(this.view==='info')this.drawInfo();if(this.view==='city-status')this.drawCityStatus();if(this.view==='end-confirm')this.drawEndConfirmation();if(this.view==='save')this.drawSave();r.scanlines(.018)}
   drawWorld(){const r=this.app.r,state=this.app.store.state,camera=cameraFor(state.cursor);r.fillRect(0,0,MAP_VIEW_W,MAP_VIEW_H,'#aa8050');for(const feature of PRESENTATION_MOUNTAIN_RANGES){if(!isVisible(feature,camera,34))continue;const p=toScreen(feature,camera);this.drawMountain(p.x,p.y,feature.variant,feature.scale)}for(const feature of PRESENTATION_HILL_CLUSTERS){if(!isVisible(feature,camera,22))continue;const p=toScreen(feature,camera);this.drawForest(p.x,p.y,feature.variant,feature.scale)}drawWorldRiver(r,{camera,widthScale:1.34});for(const city of this.mapCities()){const wp=cityWorldPoint(city);if(!isVisible(wp,camera,20))continue;const sp=toScreen(wp,camera);this.drawCity(city,sp.x,sp.y)}const cursor=toScreen(state.cursor,camera);drawTargetMapCursor(r,cursor.x,cursor.y,{width:16,height:16,scale:.92})}
@@ -590,6 +621,19 @@ export class StrategyScene{
     const r=this.app.r,store=this.app.store
     const status=recruitmentDraftStatus(store,d)
     const city=this.cityById(d.cityId)
+    if(this.troopAllocationDraft){
+      const a=this.troopAllocationDraft,row=a.officers[this.troopAllocationIndex]
+      drawStrategyPanel(r,42,25,236,174,'#000','#9b6514')
+      r.text('軍備 · 所屬兵分配（暫定）',160,37,10,'#efd27d','center')
+      r.text(row.name+'　↑↓ 選武將',160,62,9,'#e5d4ac','center')
+      r.text('原有 '+row.troops+'　城內總兵 '+a.total,160,83,8,'#e5d4ac','center')
+      r.text('分配：'+this.troopAllocationAmount,160,103,12,COLORS.cyan,'center')
+      r.text('剩餘未分配：'+(a.unassigned+row.troops-this.troopAllocationAmount),160,123,8,'#e5d4ac','center')
+      r.text('←→ ±'+this.troopAllocationStep+'　A 切換步長',160,145,7,'#bfa681','center')
+      r.text(this.recruitmentError||'不徵新兵、不扣金；上限待校準',160,165,7,this.recruitmentError?'#ed9a83':'#bfa681','center')
+      r.text('C 保存　B 取消',160,185,7,'#a69b86','center')
+      return
+    }
     drawStrategyPanel(r,42,25,236,174,'#000','#9b6514')
     r.text('軍備 · 徵兵　'+(city?.name??'—'),160,37,10,'#efd27d','center')
     r.text('金：'+(status.ok?store.state.cities[d.cityId].gold:'—')+'　費用：待校準',160,55,8,'#e5d4ac','center')
@@ -597,6 +641,7 @@ export class StrategyScene{
     if(d.phase==='amount'){
       r.text('←→ ±100　↑↓ ±1000',160,99,8,'#e5d4ac','center')
       r.text('每次以100人為單位',160,117,7,'#bfa681','center')
+      if(store.mapProfile?.canonical)r.text('A 調整已有兵力（暫定）',160,140,7,'#bfa681','center')
     }else{
       r.text('現役兵：—　後備兵：—',160,95,8,'#e5d4ac','center')
       r.text('調整對象：'+d.officerName,160,114,9,COLORS.cyan,'center')
