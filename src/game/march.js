@@ -359,8 +359,8 @@ function assertMarchExecutionReady(army){
 // returning to its home city. Only close the no-cargo, no-soldier case here.
 // Resource delivery, other-city relocation, health and experience remain
 // uncalibrated. Exact endpoint matching is an engineering projection.
-function canReturnOfficerOnlyArmy(store,army,{allowCargo=false}={}){
-  if(army.troops!==0||(!allowCargo&&(army.food!==0||army.gold!==0)))return false
+function canReturnOfficerOnlyArmy(store,army,{allowCargo=false,allowTroops=false}={}){
+  if((!allowTroops&&army.troops!==0)||(!allowCargo&&(army.food!==0||army.gold!==0)))return false
   const city=store.mapProfile?.cityById?.[army.from]
   const runtime=store.state.cities?.[army.from]
   if(!city||runtime?.owner!==army.faction)return false
@@ -386,9 +386,12 @@ function tryReturnCanonicalOfficer(store,army){
     !['scenarioOwnershipStatus','scenarioEconomyStatus','scenarioOfficerPlacementStatus']
       .every(key=>String(state[key]??'').startsWith('source-backed-')))return false
   const validBalance=value=>Number.isSafeInteger(value)&&value>=0
-  if(!validBalance(army.gold)||!validBalance(army.food)||
+  if(!validBalance(army.gold)||!validBalance(army.food)||!validBalance(army.troops)||
     army.officerCount!==1||
-    !canReturnOfficerOnlyArmy(store,army,{allowCargo:true}))return false
+    !canReturnOfficerOnlyArmy(store,army,{allowCargo:true,allowTroops:true}))return false
+  // No casualty formula is calibrated. Only fed troop-bearing armies settle.
+  if(army.troops>0&&(army.starving!==false||army.lastTurnStarvingDays!==0||
+    army.starvingDaysTotal!==0))return false
   const city=state.cities[army.from]
   const name=army.officerNames[0]
   if(!Array.isArray(city.officers)||city.officerCount!==city.officers.length||
@@ -408,9 +411,11 @@ function tryReturnCanonicalOfficer(store,army){
     Object.values(city.domesticPlans??{}).some(plan=>plan?.owner===army.faction&&plan.officerName===name)))return false
   if(!validBalance(city.gold)||!validBalance(city.food)||
     !validBalance(city.gold+army.gold)||!validBalance(city.food+army.food))return false
+  if(army.troops>0&&(!validBalance(city.troops)||!validBalance(city.troops+army.troops)))return false
   // Copy-on-write lets both march persistence wrappers restore city records.
-  if(army.gold!==0||army.food!==0){
-    state.cities={...state.cities,[army.from]:{...city,gold:city.gold+army.gold,food:city.food+army.food}}
+  if(army.gold!==0||army.food!==0||army.troops!==0){
+    state.cities={...state.cities,[army.from]:{...city,gold:city.gold+army.gold,food:city.food+army.food,
+      ...(army.troops>0?{troops:city.troops+army.troops}:{})}}
   }
   return true
 }
@@ -556,7 +561,8 @@ export function executeMarchTurn(store, days = MARCH_RUNTIME_PROJECTION.executio
       event.returnedCityId=army.from
       returned.add(army)
       const cityName=store.mapProfile.cityById[army.from].name
-      store.addLog(army.gold||army.food?`${cityName} 歸城，軍資金與兵糧入庫。`:`${cityName} 歸城。`)
+      store.addLog(army.troops>0?`${cityName} 歸城，兵${army.troops}及剩餘軍資金、兵糧入庫。`:
+        army.gold||army.food?`${cityName} 歸城，軍資金與兵糧入庫。`:`${cityName} 歸城。`)
       continue
     }
     const occupiedCityId=tryOccupyEmptyCity(store,army)

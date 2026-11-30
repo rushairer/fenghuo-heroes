@@ -295,3 +295,67 @@ test('canonical zero-balance return rolls back and retries in both persistence p
     assert.deepEqual(f.store.state.cities,before.cities)
   }
 })
+
+test('fed canonical troop return conserves troops and cargo through reload',()=>{
+  for(const troops of [10,123]){
+    const f=setup(),id=f.source.id,days=2*MARCH_RUNTIME_PROJECTION.routeNodeDays
+    const before=structuredClone(f.store.state.cities[id])
+    const food=days*dailyFoodFor(troops,1)
+    const army=queueMarch(f.store,{from:id,route:homeLoop(f),troops,food,gold:17,officerNames:['關羽']})
+    assert.equal(f.store.state.cities[id].troops,before.troops-troops)
+    advanceMarchArmies(f.store,days)
+    assert.equal(army.status,'returned')
+    assert.equal(army.lastTurnStarvingDays,0)
+    assert.deepEqual(f.store.state.cities[id],{...before,food:before.food-food})
+    assert.deepEqual(f.store.state.armies,[])
+    const loaded=new GameStore(f.storage,f.options)
+    assert.equal(loaded.load(),true)
+    assert.deepEqual(loaded.state.cities,f.store.state.cities)
+    assert.deepEqual(loaded.state.armies,[])
+    assert.ok(stationedOfficerListForCity(loaded,id).rows.some(row=>row.name==='關羽'))
+  }
+})
+
+test('troop home return holds on starvation, unsafe garrison or conflict',()=>{
+  for(const kind of ['starvation','prior-starvation','overflow','invalid','contested']){
+    const f=setup(),id=f.source.id,days=2*MARCH_RUNTIME_PROJECTION.routeNodeDays
+    const army=queueMarch(f.store,{from:id,route:homeLoop(f),troops:123,
+      food:kind==='starvation'?0:500,gold:17,officerNames:['關羽']})
+    const city=f.store.state.cities[id]
+    if(kind==='prior-starvation')army.starvingDaysTotal=1
+    if(kind==='overflow')city.troops=Number.MAX_SAFE_INTEGER
+    if(kind==='invalid')city.troops=-1
+    if(kind==='contested')f.store.state.armies.push({id:'army-contested',faction:'cao',
+      ...f.route[0],status:'waiting',officerNames:[]})
+    const before=structuredClone(f.store.state.cities)
+    advanceMarchArmies(f.store,days)
+    assert.equal(army.status,'waiting',kind)
+    assert.equal(army.troops,123,kind)
+    assert.equal(army.gold,17,kind)
+    assert.deepEqual(f.store.state.cities,before,kind)
+    assert.ok(f.store.state.armies.includes(army),kind)
+  }
+})
+
+test('fed troop return is atomic in both march persistence paths',()=>{
+  for(const monthly of [false,true]){
+    const f=setup(),id=f.source.id,days=2*MARCH_RUNTIME_PROJECTION.routeNodeDays
+    const army=queueMarch(f.store,{from:id,route:homeLoop(f),troops:123,food:500,gold:17,officerNames:['關羽']})
+    const before=structuredClone(f.store.state),cities=f.store.state.cities,ledger=f.store.state.armies,raw=f.storage.raw
+    const step=()=>monthly?f.store.finishCurrentTurn():advanceMarchArmies(f.store,days)
+    f.storage.fail=true
+    assert.throws(step,/storage failure/)
+    assert.deepEqual(f.store.state,before)
+    assert.equal(f.store.state.cities,cities)
+    assert.equal(f.store.state.armies,ledger)
+    assert.equal(f.store.state.armies[0],army)
+    assert.equal(f.storage.raw,raw)
+    f.storage.fail=false
+    step()
+    assert.equal(army.status,'returned')
+    assert.deepEqual(f.store.state.armies,[])
+    assert.deepEqual(f.store.state.cities[id],{...before.cities[id],
+      troops:before.cities[id].troops+123,gold:before.cities[id].gold+17,
+      food:before.cities[id].food+500-days*dailyFoodFor(123,1)})
+  }
+})
