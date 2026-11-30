@@ -606,3 +606,100 @@ test('exact personal troop relocation does not reconstruct an unknown or invalid
     assert.equal(Object.hasOwn(store.state.cities[target.id],'officerTroopAllocations'),false)
   }
 })
+
+function multiAssignedHome(f){
+  const city=assignedHome(f)
+  city.troops=500
+  city.officers=[...city.officers,{name:'簡雍',role:'officer'}]
+  city.officerCount=city.officers.length
+  city.officerTroopAllocations.push({name:'簡雍',troops:25})
+  return city
+}
+
+test('exact multi-officer dispatch preserves personal balances on home return and owned-city relocation',()=>{
+  for(const home of [true,false]){
+    for(const monthly of [false,true]){
+      const f=setup(),{store,source,target}=f
+      const city=multiAssignedHome(f),before=structuredClone(city)
+      if(!home){
+        const destination=friendlyTarget(f)
+        Object.assign(destination,{officers:[{name:'測試武將',role:'officer'}],officerCount:1,
+          officerTroopAllocations:[{name:'測試武將',troops:50}]})
+      }
+      const route=home?homeLoop(f):f.route
+      const days=home?2*MARCH_RUNTIME_PROJECTION.routeNodeDays:f.days
+      const order={from:source.id,route,troops:200,food:500,gold:17,officerNames:['張飛','關羽']}
+      const initial=structuredClone(store.state),originalRows=city.officerTroopAllocations
+      f.storage.fail=true
+      assert.throws(()=>queueMarch(store,order),/storage failure/)
+      assert.deepEqual(store.state,initial)
+      assert.equal(city.officerTroopAllocations,originalRows)
+      f.storage.fail=false
+      const army=queueMarch(store,order)
+      assert.deepEqual(army.marchAssignedTroops,[{name:'張飛',troops:77},{name:'關羽',troops:123}])
+      assert.deepEqual(city.officerTroopAllocations,[{name:'關羽',troops:0},{name:'張飛',troops:0},{name:'簡雍',troops:25}])
+      const loaded=new GameStore(f.storage,f.options)
+      assert.equal(loaded.load(),true)
+      const snapshot=structuredClone(loaded.state),raw=f.storage.raw
+      const step=()=>monthly?loaded.finishCurrentTurn():advanceMarchArmies(loaded,days)
+      f.storage.fail=true
+      assert.throws(step,/storage failure/)
+      assert.deepEqual(loaded.state,snapshot)
+      assert.equal(f.storage.raw,raw)
+      f.storage.fail=false
+      step()
+      assert.deepEqual(loaded.state.armies,[])
+      const returned=loaded.state.cities[source.id]
+      if(home){
+        assert.deepEqual(returned.officerTroopAllocations,before.officerTroopAllocations)
+        assert.equal(returned.troops,500)
+      }else{
+        assert.deepEqual(returned.officerTroopAllocations,[{name:'簡雍',troops:25}])
+        assert.equal(returned.troops,300)
+        assert.deepEqual(loaded.state.cities[target.id].officerTroopAllocations,
+          [{name:'測試武將',troops:50},{name:'張飛',troops:77},{name:'關羽',troops:123}])
+        assert.equal(cityTroopBreakdown(loaded,target.id).unassigned,150)
+      }
+      assert.equal(cityTroopBreakdown(loaded,source.id).unassigned,275)
+      const reloaded=new GameStore(f.storage,f.options)
+      assert.equal(reloaded.load(),true)
+      assert.deepEqual(reloaded.state.cities,loaded.state.cities)
+    }
+  }
+})
+
+test('inexact or changed multi-officer dispatch does not reconstruct a personal split',()=>{
+  for(const kind of ['different-dispatch','changed-army','invalidated-source']){
+    const f=setup(),id=f.source.id
+    multiAssignedHome(f)
+    const army=queueMarch(f.store,{from:id,route:homeLoop(f),
+      troops:kind==='different-dispatch'?201:200,food:500,gold:0,officerNames:['關羽','張飛']})
+    if(kind==='different-dispatch')assert.equal(Object.hasOwn(army,'marchAssignedTroops'),false)
+    if(kind==='changed-army')army.troops=199
+    if(kind==='invalidated-source')delete f.store.state.cities[id].officerTroopAllocations
+    advanceMarchArmies(f.store,2*MARCH_RUNTIME_PROJECTION.routeNodeDays)
+    assert.equal(army.status,'returned')
+    assert.equal(Object.hasOwn(f.store.state.cities[id],'officerTroopAllocations'),false)
+  }
+})
+
+test('malformed multi-officer dispatch markers fail closed on load',()=>{
+  for(const marker of [
+    [{name:'關羽',troops:200},{name:'關羽',troops:0}],
+    [{name:'關羽',troops:123},{name:'陌生人',troops:77}],
+    [{name:'關羽',troops:-1},{name:'張飛',troops:201}],
+    [{name:'關羽',troops:0},{name:'張飛',troops:0}],
+    [{name:'關羽',troops:Number.MAX_SAFE_INTEGER},{name:'張飛',troops:1}],
+    [{name:'關羽',troops:200}],200,
+  ]){
+    const f=setup()
+    multiAssignedHome(f)
+    const army=queueMarch(f.store,{from:f.source.id,route:homeLoop(f),troops:200,
+      food:500,gold:0,officerNames:['關羽','張飛']})
+    army.marchAssignedTroops=marker
+    f.store.save()
+    const raw=f.storage.raw,loaded=new GameStore(f.storage,f.options)
+    assert.equal(loaded.load(),false)
+    assert.equal(f.storage.raw,raw)
+  }
+})

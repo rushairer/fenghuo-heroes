@@ -3,7 +3,7 @@ import { FACTION_BY_ID } from './data.js'
 import { armyIdentityErrors } from './army-identity.js'
 import { transportLedgerErrors } from './transport-runtime.js'
 import { isDomesticPlanCommand, validDomesticPlan } from './domestic-plan.js'
-import { validKnownZeroTroopOfficers, validOfficerTroopAllocations } from './city-troop-breakdown.js'
+import { marchAssignedTroopRows, validKnownZeroTroopOfficers, validOfficerTroopAllocations } from './city-troop-breakdown.js'
 
 // Validation precedes assigning an untrusted browser save to GameStore.
 // This is a structural compatibility gate, NOT canonical scenario evidence.
@@ -80,10 +80,7 @@ export function validateSavedGameState(state,mapProfile){
   errors.push(...armyIdentityErrors(state.armies),...transportLedgerErrors(state,mapProfile))
   if(Array.isArray(state.armies)){
     for(const army of state.armies){
-      if(isObject(army)&&Object.hasOwn(army,'marchAssignedTroops')&&
-        (!Number.isSafeInteger(army.marchAssignedTroops)||army.marchAssignedTroops<=0||
-          !Array.isArray(army.officerNames)||army.officerNames.length!==1||
-          typeof army.officerNames[0]!=='string'||!army.officerNames[0].trim())){
+      if(isObject(army)&&Object.hasOwn(army,'marchAssignedTroops')&&!marchAssignedTroopRows(army)){
         errors.push('invalid-march-assigned-troops:'+army.id)
       }
     }

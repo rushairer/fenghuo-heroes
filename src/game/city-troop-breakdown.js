@@ -33,6 +33,29 @@ export function validOfficerTroopAllocations(city){
   return names.size===0
 }
 
+// Read the historical single-officer scalar or a complete multi-officer
+// dispatch snapshot. The snapshot is not a casualty model: settlement
+// separately checks that its total still matches the surviving army.
+export function marchAssignedTroopRows(army){
+  const names=army?.officerNames, marker=army?.marchAssignedTroops
+  if(!Array.isArray(names)||!names.length)return null
+  if(count(marker)&&marker>0&&names.length===1&&
+    typeof names[0]==='string'&&names[0].trim()){
+    return [{name:names[0],troops:marker}]
+  }
+  if(!Array.isArray(marker)||names.length<2||marker.length!==names.length||
+    army.officerCount!==names.length||!names.every(validName)||
+    new Set(names).size!==names.length)return null
+  const remaining=new Set(names)
+  let sum=0
+  for(const row of marker){
+    if(!row||!remaining.delete(row.name)||!count(row.troops))return null
+    sum+=row.troops
+    if(!count(sum))return null
+  }
+  return sum>0&&remaining.size===0?marker:null
+}
+
 export function withoutKnownZeroTroops(city){
   const next={...city}
   delete next.knownZeroTroopOfficers
