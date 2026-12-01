@@ -14,7 +14,7 @@ import { FIELD_MOVE_GRID, fieldMoveOfficers, transitionFieldMoveDraft } from '..
 import { cancelSiegeFromArmy } from '../game/march.js'
 import { OFFICER_STATUS_FIELDS } from '../game/officer-roster.js'
 import { siegeInspectionRows, siegeStrengthRows } from '../game/siege-inspection.js'
-import { advanceSiegeOrderDay, confirmSiegeCommander, cycleSiegeCommander, ensureSiegeRuntime, queueSiegeAttackIntent, queueSiegeMoveIntent, setSiegePhase, setSiegeSpeed, siegeCommanderCandidate, siegeHeadquartersProjection } from '../game/siege-runtime.js'
+import { advanceSiegeDayForStore, confirmSiegeCommander, cycleSiegeCommander, ensureSiegeRuntime, queueSiegeAttackIntent, queueSiegeMoveIntent, setSiegePhase, setSiegeSpeed, siegeCommanderCandidate, siegeHeadquartersProjection } from '../game/siege-runtime.js'
 
 export class SiegeScene{
   constructor(app){
@@ -187,11 +187,14 @@ export class SiegeScene{
     const endDay=this.orderIndex===names.length
     try{
       if(endDay){
-        const day=advanceSiegeOrderDay(this.conflict)
-        this.saveRuntime()
-        this.message=this.runtime.carryoverPending
+        const result=advanceSiegeDayForStore(this.app.store,this.conflict)
+        this.runtime=this.conflict.runtime
+        const ration=result.ration
+          ?'攻方米-'+result.ration.consumed+(result.ration.starving?'；缺糧':'')+'。'
+          :'攻方兵糧資料不完整，未扣除。'
+        this.message=(result.carryoverPending
           ?'30日工程段落已結束；保留攻城，待校準跨月續戰。'
-          :'工程預覽：進入第'+day+'日，未結算戰鬥。'
+          :'工程預覽：進入第'+result.day+'日，未結算戰鬥。')+ration+'守方兵糧未校準。'
       }else if(this.orderKind==='move'){
         const name=names[this.orderIndex]
         if(this.runtime.usedOfficerNames.includes(name))throw new Error('此部隊本日已接受命令。')
