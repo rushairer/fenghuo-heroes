@@ -83,3 +83,8 @@ These are direct displayed Chinese-language UI references, not opening-state cap
 ### Runtime troop field exception
 
 The city drilldown may now display 0 in 兵力 when a source-backed, consistent city ledger has zero aggregate soldiers and the officer is stationed there. This is a nonnegative-balance deduction, not a transcribed original officer value. Positive splits, deployed officers, scaffold placement and other status values remain unknown. Name-only and battle projections remain unchanged.
+
+### Known deployed officer status in siege inspection
+
+- [x] Production siege participant inspection reads an explicitly recorded personal morale value from the uniquely matched deployed officer's live source roster in a source-backed canonical campaign. Exact positive dispatch snapshots may also display personal troop counts only when the army total, conflict snapshot, complete residual city ledger and non-starvation guards still agree. The read-only projection survives legacy name-only conflicts by leaving unknown values blank; no aggregate morale or attack calculation is inferred. No new defender participants, tactical effects, source evidence or default canonical activation are introduced.
+- [ ] Direct Chinese-edition morale/attack formulas, tactical casualties, defender participation and recruitment/training costs remain uncalibrated.

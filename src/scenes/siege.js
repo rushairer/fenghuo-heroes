@@ -282,7 +282,7 @@ export class SiegeScene{
       return
     }
     if(this.inspection!=='roster')return
-    const rows=siegeInspectionRows(this.conflict)
+    const rows=siegeInspectionRows(this.conflict,this.app.store)
     if(!rows.length)return
     if(button==='UP'||button==='DOWN'){
       this.inspectionIndex=(this.inspectionIndex+rows.length+(button==='UP'?-1:1))%rows.length
@@ -310,7 +310,7 @@ export class SiegeScene{
       r.text('A / B 返回',160,181,7,'#a99d82','center')
       return
     }
-    const rows=siegeInspectionRows(this.conflict)
+    const rows=siegeInspectionRows(this.conflict,this.app.store)
     if(this.inspection==='roster'){
       r.text('參戰武將・名冊預覽',160,30,10,'#efd27d','center')
       const start=Math.max(0,Math.min(rows.length-8,this.inspectionIndex-3))
@@ -329,7 +329,7 @@ export class SiegeScene{
       const x=30+(i%2)*140,y=49+Math.floor(i/2)*15
       r.text(field.label+'　'+(row?.status[field.id]??'—'),x,y,8,'#ddd0ad')
     })
-    r.text('個別武將數值未校準　B 返回',160,183,6,'#a99d82','center')
+    r.text('已知運行時數值；戰鬥效果未校準　B 返回',160,183,6,'#a99d82','center')
   }
 
   updateFormation(button){
