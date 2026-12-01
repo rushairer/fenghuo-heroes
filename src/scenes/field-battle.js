@@ -37,6 +37,8 @@ import {
   transitionFieldMoveDraft,
 } from '../game/field-battle-move.js'
 
+import { tacticalPreviewContacts } from '../game/field-tactical-preview.js'
+
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
 
 export class FieldBattleScene{
@@ -407,7 +409,8 @@ export class FieldBattleScene{
         setFieldBattleOrder(this.conflict,result.order)
         this.window=null
         const move=result.order.move
-        this.message=`${move.officerName}：已記錄向 (${move.target.x},${move.target.y}) 移動的命令意向；實際移動速度與損失尚未校準，不會變更部隊位置。`
+        this.message=`${move.officerName}：已記錄目標 (${move.target.x},${move.target.y})。`+
+          (this.conflict.runtime.tacticalPreview?'換日時暫定移動一格；敵接觸時停下，不結算傷亡。':'名冊不完整，僅記錄意向。')
       }
       this.saveRuntime()
       if(result.status==='cancelled'||b==='B')this.app.audio.cancel()
@@ -554,16 +557,26 @@ export class FieldBattleScene{
       return
     }
 
-    const offsetX=this.scrollX*3
-    const offsetY=this.scrollY*3
+    const offsetX=this.window==='move-destination'?0:this.scrollX*3
+    const offsetY=this.window==='move-destination'?0:this.scrollY*3
     r.fillRect(0,0,320,190,'#82734e')
     r.line(0,109+offsetY,320,89+offsetY,'#514829',2,.65)
-    // Existing side proxies only: these anchors are not deployed officers.
-    drawBattleMapMarker(r,{x:57+offsetX,y:101+offsetY,color:af?.color??'#587cc7',label:'自'})
-    drawBattleMapMarker(r,{x:263+offsetX,y:81+offsetY,color:df?.color??'#b75f52',label:'敵'})
+    const preview=this.runtime.tacticalPreview
+    if(preview){
+      const contacts=new Set(tacticalPreviewContacts(preview)),index={attacker:0,defender:0}
+      for(const unit of preview.units){
+        const own=unit.side==='attacker',x=unit.position.x+offsetX,y=unit.position.y+offsetY
+        if(own&&unit.target)r.line(x,y,unit.target.x+offsetX,unit.target.y+offsetY,'#ead48e',.7,.6)
+        drawBattleMapMarker(r,{x,y,color:own?(af?.color??'#587cc7'):(df?.color??'#b75f52'),label:(own?'我':'敵')+(++index[unit.side])})
+        if(own&&contacts.has(unit.officerName))r.strokeRect(x-9,y-10,18,20,COLORS.cyan,1)
+      }
+    }else{
+      drawBattleMapMarker(r,{x:57+offsetX,y:101+offsetY,color:af?.color??'#587cc7',label:'自'})
+      drawBattleMapMarker(r,{x:263+offsetX,y:81+offsetY,color:df?.color??'#b75f52',label:'敵'})
+    }
     drawBattleMapDay(r,this.runtime.day)
     r.fillRect(6,6,88,11,'#17150f')
-    r.text('工程預覽・非部隊位置',50,8,6,'#f0e4c5','center')
+    r.text(preview?'暫定移動・非原版座標':'工程預覽・非部隊位置',50,8,6,'#f0e4c5','center')
 
     const order=this.runtime.order
     const command=FIELD_BATTLE_COMMANDS.find((item)=>item.id===order?.commandId)
@@ -579,7 +592,7 @@ export class FieldBattleScene{
       ?'30日段落　START 暫定跨月　P 保存'
       :this.runtime.ordersClosed
         ?'START 手動換日（非原版計時）'
-        :'未校準的傷害／速度／勝負公式不套用'
+        :preview&&tacticalPreviewContacts(preview).length?'暫定接觸・停止移動・不結算傷亡':'未校準的傷害／速度／勝負公式不套用'
     r.text(timingHint,160,211,6,'#9f947b','center')
 
     if(this.window==='move-destination'&&this.runtime.moveDraft?.target){
@@ -598,12 +611,14 @@ export class FieldBattleScene{
       const start=Math.max(0,Math.min(candidates.length-7,cursor-3))
       r.panel(70,37,180,149,'#050505','#9b6514')
       r.text('選擇出陣武將',160,46,10,'#efd27d','center')
-      r.text('右側為上次記錄目標（非實際位置）',160,59,5.5,'#a99d82','center')
+      r.text(preview?'右側為暫定位置 → 目標':'右側為上次記錄目標（非實際位置）',160,59,5.5,'#a99d82','center')
       candidates.slice(start,start+7).forEach((name,i)=>{
         const active=start+i===cursor
         r.text(`${active?'▶':'　'}${name}`,83,68+i*14,8,active?COLORS.cyan:'#ddd0ad')
         const recorded=this.runtime.recordedMoves.find((move)=>move.officerName===name)
-        if(recorded)r.text(`${recorded.target.x},${recorded.target.y}`,238,68+i*14,6.5,'#a99d82','right')
+        const unit=preview?.units.find(row=>row.side==='attacker'&&row.officerName===name)
+        if(unit)r.text(`${unit.position.x},${unit.position.y}`+(unit.target?` → ${unit.target.x},${unit.target.y}`:''),238,68+i*14,5.5,'#a99d82','right')
+        else if(recorded)r.text(`${recorded.target.x},${recorded.target.y}`,238,68+i*14,6.5,'#a99d82','right')
       })
       r.text('C 指定位置　B 返回命令',160,173,6,'#a99d82','center')
     }

@@ -4,6 +4,8 @@ import { OBSERVED_BATTLE_SEGMENT_DAYS, advanceBattleDay, battleDayState } from '
 import { normalizeFieldMoveDraft, validFieldMoveOrder } from './field-battle-move.js'
 import { normalizeFormationDraft, normalizeFormationPlan } from './battle-formation.js'
 
+import { advanceTacticalPreview, holdTacticalPreview, normalizeTacticalPreview, orderTacticalMove } from './field-tactical-preview.js'
+
 const PHASES=new Set(['speed','formation','battle'])
 const SPEEDS=new Set(['normal','fast'])
 const COMMANDS=new Set(FIELD_BATTLE_COMMANDS.map((item)=>item.id))
@@ -46,6 +48,7 @@ export function ensureFieldBattleRuntime(conflict) {
     speed:SPEEDS.has(current.speed)?current.speed:null,
     order,
     recordedMoves:recordedMoveOrders(conflict,current.recordedMoves,order),
+    tacticalPreview:phase==='battle'?normalizeTacticalPreview(conflict,current.tacticalPreview):null,
     ordersClosed:carryoverPending||Boolean(current.ordersClosed)||order?.commandId==='end',
     commandEpoch:Number.isSafeInteger(current.commandEpoch)&&current.commandEpoch>=0?current.commandEpoch:0,
     day,
@@ -104,7 +107,10 @@ export function setFieldBattleOrder(conflict,order) {
     ...(TACTICS.has(order.tacticId)?{tacticId:order.tacticId}:{}),
     ...(move?{move}:{}),
   }
-  if(move)runtime.recordedMoves=recordedMoveOrders(conflict,runtime.recordedMoves,runtime.order)
+  if(move){
+    runtime.recordedMoves=recordedMoveOrders(conflict,runtime.recordedMoves,runtime.order)
+    runtime.tacticalPreview=orderTacticalMove(conflict,runtime.tacticalPreview,move)
+  }else if(order.commandId==='wait')runtime.tacticalPreview=holdTacticalPreview(conflict,runtime.tacticalPreview)
   runtime.ordersClosed=order.commandId==='end'
   runtime.moveDraft=null
   return runtime
@@ -148,6 +154,7 @@ export function advanceFieldBattleDayRuntime(conflict,delta=1){
     throw new Error('30日段落已結束，不能擅自重開下一日。')
   }
   const next=advanceBattleDay(runtime.day,delta)
+  runtime.tacticalPreview=advanceTacticalPreview(conflict,runtime.tacticalPreview)
   runtime.day=Math.max(1,next.day)
   runtime.carryoverPending=next.segmentComplete
   if(next.segmentComplete){
@@ -201,7 +208,7 @@ export function fieldBattleRationPlan(store,conflict){
 }
 
 // The explicit day boundary and both army debits are a single durable write.
-// No casualty, health, tactical movement or battle result is calculated.
+// Only isolated preview positions move; no casualty, health, strategic position or battle result is calculated.
 export function advanceFieldBattleDayForStore(store,conflict=store?.pendingConflict){
   if(!conflict||store?.pendingConflict!==conflict)throw new Error('部隊戰資料已變更。')
   const previous=conflict.runtime
