@@ -512,3 +512,8 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] Share the deployed-officer read model with siege and inspect both named field armies using their own persistent army IDs, origins and factions. Explicit personal morale and unchanged exact troop balances are shown only when the canonical provenance and identity/ledger guards pass. Legacy name-only conflicts, stale identities and unverified values stay unknown. A opens the existing strength window; C drills down to the recorded officer roster and individual status, B returns without saving or issuing orders. This drilldown is an engineering navigation convention, not measured original input.
 - [ ] Original tactical selection geometry, morale/attack effects, individual casualties, training and recruitment costs still require direct Chinese-edition observations. No canonical activation, combat formula or source evidence changed.
+
+### Military command numerical observation audit
+
+- [x] Add an independent target-edition capture protocol, empty JSON template and CLI for training/recruitment measurements. Compare signed resource and personal-attribute deltas, reject duplicate after frames and malformed/unverified/wrong-edition records, and surface conflicting repeat results instead of averaging them. The report does not authorize runtime formula activation. No actual Chinese-edition captures are included.
+- [ ] Capture controlled original-game training/recruitment cases (see docs/MILITARY_OBSERVATION_CAPTURE.md), including other side effects and eligibility; calibrate settlement before changing the production campaign. No original evidence or canonical activation changes.
