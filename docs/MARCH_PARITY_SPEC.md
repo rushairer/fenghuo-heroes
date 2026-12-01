@@ -381,3 +381,9 @@ In canonical route editing only, A explicitly appends the unique nearest city/vi
 
 - [x] Generalize the exact canonical dispatch snapshot to multiple named officers when their complete explicit personal balances sum to the positive dispatch total. Preserve the existing single-officer scalar save format; multi-officer snapshots contain one nonnegative balance per selected name and reject duplicate, missing, foreign or unsafe rows on load. On fed home return or owned-city relocation, restore each known balance only when the surviving total still matches and the existing complete-ledger and conflict guards pass. Preserve ledger order and both unassigned pools; inexact or invalidated splits remain unknown. Regression cases cover reload, both persistence paths and rollback.
 - [ ] Original multi-officer composition limits, casualty allocation, arrival timing and recruitment rules still require direct target-edition calibration. No new original evidence or default canonical activation changes.
+
+
+### Exact assigned-soldier composition shortcut
+
+- [x] Production march officer selection displays known personal balances; START on the troop row uses the exact sum of the selected officers' positive combined explicit allocation, recalculates provisions and retains the provisional garrison guard. Route submission rechecks every reviewed personal balance, even if the total has not changed. Manual troop edits or deliberate officer changes clear the exact review. Unknown splits are not guessed. This is a provisional input shortcut, not measured original controls; the existing dispatch transaction owns the resource debit.
+- [ ] Original recruitment cost, population, individual capacity and training effects still require target-edition observations. No original evidence or canonical activation changes.

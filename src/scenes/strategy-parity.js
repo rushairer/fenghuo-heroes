@@ -2,6 +2,7 @@ import { COLORS, SERIF } from '../game/constants.js'
 import { FACTION_BY_ID } from '../game/data.js'
 import { mdButton } from '../game/input.js'
 import { openingOfficerListForCity } from '../game/officer-roster.js'
+import { cityTroopBreakdown } from '../game/city-troop-breakdown.js'
 import { drawStrategyPanel } from '../game/ui-art.js'
 import { dailyFoodFor, deployedOfficerNames, marchOfficerLimit, queueMarch, rerouteArmy } from '../game/march.js'
 import { foodForDays, maxFoodDaysForStock } from '../game/parity.js'
@@ -78,6 +79,21 @@ export class StrategyScene extends MarchStrategyScene {
     this.marchFood=foodForDays(this.marchTroops,count,this.marchFoodDays)
   }
 
+  // Read the exact personal balances, not a guessed division of the city total.
+  // Positive dispatch still respects the existing provisional garrison guard.
+  exactMarchAllocation() {
+    const store=this.app.store, city=store.state.cities[this.marchFrom]
+    const breakdown=cityTroopBreakdown(store,this.marchFrom)
+    const names=this.selectedOfficerNames
+    if(breakdown.status!=='explicit-allocation'||!names.length||
+      new Set(names).size!==names.length||city?.owner!==store.humanFaction)return null
+    const rows=names.map(name=>({name,troops:breakdown.officers.find(row=>row.name===name)?.troops}))
+    if(!rows.every(row=>Number.isSafeInteger(row.troops)&&row.troops>=0))return null
+    const total=rows.reduce((sum,row)=>sum+row.troops,0)
+    if(!Number.isSafeInteger(total)||total<=0||total>city.troops-100)return null
+    return {rows,total}
+  }
+
   beginMarchCompose(cityId) {
     const city = this.app.store.state.cities[cityId]
     if(!city||!Number.isSafeInteger(city.troops)||city.troops<0){
@@ -87,6 +103,7 @@ export class StrategyScene extends MarchStrategyScene {
       return
     }
     super.beginMarchCompose(cityId)
+    this.reviewedMarchAllocation = null
     this.marchGoldStep = 1
     this.marchTroopStep = 100
     this.marchFoodDayStep = 1
@@ -130,6 +147,7 @@ export class StrategyScene extends MarchStrategyScene {
           this.app.audio.alert()
           return
         }
+        this.reviewedMarchAllocation = null
         const step = this.marchTroopStep ?? 100
         this.marchTroops = Math.max(0, Math.min(city.troops - 100, this.marchTroops + delta * step))
         const maxDays = maxFoodDaysForStock(this.marchTroops, count, city.food)
@@ -153,6 +171,18 @@ export class StrategyScene extends MarchStrategyScene {
       }
       this.marchFood = foodForDays(this.marchTroops, count, this.marchFoodDays)
       this.app.audio.move()
+    }
+    if (b === 'START' && this.composeFocus === 1) {
+      const allocation=this.exactMarchAllocation()
+      if(!allocation){
+        this.app.audio.alert()
+        return
+      }
+      this.reviewedMarchAllocation=allocation
+      this.marchTroops=allocation.total
+      this.reconcileMarchOfficers(this.availableOfficerNames())
+      this.app.audio.confirm()
+      return
     }
     if ((b === 'A' || b === 'C') && this.composeFocus === 1) {
       const index = TROOP_STEPS.indexOf(this.marchTroopStep ?? 100)
@@ -241,6 +271,7 @@ export class StrategyScene extends MarchStrategyScene {
       }else this.selectedOfficerNames.push(name)
     }
 
+    this.reviewedMarchAllocation = null
     const city = this.app.store.state.cities[this.marchFrom]
     const count = this.officerCount()
     const maxDays = maxFoodDaysForStock(this.marchTroops, count, city?.food ?? 0)
@@ -337,6 +368,13 @@ export class StrategyScene extends MarchStrategyScene {
         const available=new Set(this.availableOfficerNames())
         if(!this.selectedOfficerNames.length||!this.selectedOfficerNames.every(name=>available.has(name)))throw new Error('出陣武將已變更，請重新編成。')
         const city=this.app.store.state.cities[this.marchFrom]
+        if(this.reviewedMarchAllocation){
+          const live=this.exactMarchAllocation()
+          if(!live||live.total!==this.marchTroops||
+            JSON.stringify(live)!==JSON.stringify(this.reviewedMarchAllocation)){
+            throw new Error('所屬兵分配已變更，請重新編成。')
+          }
+        }
         const required=foodForDays(this.marchTroops,this.officerCount(),this.marchFoodDays)
         if(required!==this.marchFood||!Number.isSafeInteger(city?.food)||city.food<required)throw new Error('兵糧已變更，請重新編成。')
         queueMarch(this.app.store, {
@@ -393,13 +431,15 @@ export class StrategyScene extends MarchStrategyScene {
       r.text(label, 91, y, 8, color)
       r.text(value, 234, y, 8, focused ? COLORS.cyan : '#eee0bd', 'right')
     })
-    r.text(this.composeFocus===1?'←→ 兵力　A/C 切換步進':this.composeFocus===2?'←→ 金額　A/C 切換步進':this.composeFocus===3?'←→ 日數　A/C 切換步進':officerLabel, 160, 149, 6, '#b8aa8c', 'center')
+    const exactHint=this.exactMarchAllocation()?'←→ 兵力 A/C 步進 START 所屬兵':'←→ 兵力　A/C 切換步進'
+    r.text(this.composeFocus===1?exactHint:this.composeFocus===2?'←→ 金額　A/C 切換步進':this.composeFocus===3?'←→ 日數　A/C 切換步進':officerLabel, 160, 149, 6, '#b8aa8c', 'center')
     r.text(`1日 ${daily}米 × ${this.marchFoodDays}日 = ${food}米`, 160, 162, 6, '#a99d82', 'center')
   }
 
   drawMarchOfficers() {
     const r = this.app.r
     const available = this.availableOfficerNames()
+    const balances=new Map(cityTroopBreakdown(this.app.store,this.marchFrom).officers.map(row=>[row.name,row.troops]))
     const visibleCount = Math.min(8, available.length)
     const maxStart = Math.max(0, available.length - visibleCount)
     const start = Math.max(0, Math.min(maxStart, this.officerCursor - 3))
@@ -412,6 +452,8 @@ export class StrategyScene extends MarchStrategyScene {
       const focused = index === this.officerCursor
       const selected = this.selectedOfficerNames.includes(name)
       r.text(`${focused ? '▶' : '　'}${selected ? '●' : '○'} ${name}`, 91, 62 + row * 13, 8, focused ? COLORS.cyan : selected ? '#eee0bd' : '#807766')
+      const troops=balances.get(name)
+      if(Number.isSafeInteger(troops))r.text(String(troops),231,62+row*13,7,'#b8aa8c','right')
     })
     r.text('A/C 選擇　B/START 返回', 160, 164, 6, '#8e846f', 'center')
   }

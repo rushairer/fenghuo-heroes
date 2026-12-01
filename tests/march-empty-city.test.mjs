@@ -703,3 +703,66 @@ test('malformed multi-officer dispatch markers fail closed on load',()=>{
     assert.equal(f.storage.raw,raw)
   }
 })
+
+
+test('production march composition can select exact personal troops without manual rounding',()=>{
+  const f=setup(),{store,source}=f
+  const city=multiAssignedHome(f)
+  const scene=Object.create(StrategyScene.prototype)
+  scene.app={store,audio:{confirm(){},move(){},cancel(){},alert(){}}}
+  scene.beginMarchCompose(source.id)
+  scene.selectedOfficerNames=['張飛','關羽']
+  scene.composeFocus=1
+  const before=structuredClone(store.state.cities)
+  scene.updateMarchCompose('START')
+  assert.equal(scene.marchTroops,200)
+  assert.deepEqual(scene.reviewedMarchAllocation.rows,[{name:'張飛',troops:77},{name:'關羽',troops:123}])
+  assert.equal(scene.marchFood,scene.marchFoodDays*dailyFoodFor(200,2))
+  assert.deepEqual(store.state.cities,before)
+  scene.beginNewMarchRoute()
+  scene.updateMarchRoute('RIGHT')
+  scene.updateMarchRoute('C')
+  assert.equal(scene.view,'message')
+  assert.equal(store.state.armies.length,1)
+  assert.deepEqual(store.state.armies[0].marchAssignedTroops,[{name:'張飛',troops:77},{name:'關羽',troops:123}])
+  assert.equal(city.troops,300)
+})
+
+test('exact composition refuses a changed per-officer split even if its total is unchanged',()=>{
+  const f=setup(),{store,source}=f
+  const city=multiAssignedHome(f)
+  const scene=Object.create(StrategyScene.prototype)
+  scene.app={store,audio:{confirm(){},move(){},cancel(){},alert(){}}}
+  scene.beginMarchCompose(source.id)
+  scene.selectedOfficerNames=['關羽','張飛']
+  scene.composeFocus=1
+  scene.updateMarchCompose('START')
+  scene.beginNewMarchRoute()
+  scene.updateMarchRoute('RIGHT')
+  city.officerTroopAllocations=[{name:'關羽',troops:122},{name:'張飛',troops:78},{name:'簡雍',troops:25}]
+  const before=structuredClone(store.state.cities)
+  scene.updateMarchRoute('C')
+  assert.match(scene.message,/所屬兵分配已變更/)
+  assert.deepEqual(store.state.cities,before)
+  assert.deepEqual(store.state.armies??[],[])
+})
+
+test('exact composition shortcut does not infer unknown splits or exceed the garrison guard',()=>{
+  for(const kind of ['unknown','garrison']){
+    const f=setup(),{store,source}=f
+    const city=multiAssignedHome(f)
+    if(kind==='unknown')delete city.officerTroopAllocations
+    else city.troops=250
+    const scene=Object.create(StrategyScene.prototype)
+    let alerts=0
+    scene.app={store,audio:{confirm(){},move(){},cancel(){},alert(){alerts++}}}
+    scene.beginMarchCompose(source.id)
+    scene.selectedOfficerNames=['關羽','張飛']
+    scene.composeFocus=1
+    const before=scene.marchTroops
+    scene.updateMarchCompose('START')
+    assert.equal(alerts,1)
+    assert.equal(scene.marchTroops,before)
+    assert.equal(scene.reviewedMarchAllocation,null)
+  }
+})
