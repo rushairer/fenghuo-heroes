@@ -766,3 +766,52 @@ test('exact composition shortcut does not infer unknown splits or exceed the gar
     assert.equal(scene.reviewedMarchAllocation,null)
   }
 })
+
+
+test('fed officer-only arrival keeps a complete destination troop split, including positive balances',()=>{
+  for(const monthly of [false,true]){
+    const f=setup(),{store,source,target,days}=f
+    const destination=friendlyTarget(f)
+    Object.assign(destination,{officers:[{name:'測試武將',role:'officer'},{name:'測試副將',role:'officer'}],
+      officerCount:2,officerTroopAllocations:[{name:'測試副將',troops:0},{name:'測試武將',troops:50}]})
+    const army=dispatch(f)
+    const before=structuredClone(store.state),raw=f.storage.raw,rows=destination.officerTroopAllocations
+    const step=()=>monthly?store.finishCurrentTurn():advanceMarchArmies(store,days)
+    f.storage.fail=true
+    assert.throws(step,/storage failure/)
+    assert.deepEqual(store.state,before)
+    assert.equal(store.state.cities[target.id].officerTroopAllocations,rows)
+    assert.equal(f.storage.raw,raw)
+    f.storage.fail=false
+    step()
+    assert.equal(army.status,'relocated')
+    assert.deepEqual(store.state.armies,[])
+    const arrived=store.state.cities[target.id]
+    assert.equal(arrived.troops,200)
+    assert.deepEqual(arrived.officerTroopAllocations,[{name:'測試副將',troops:0},{name:'測試武將',troops:50},{name:'關羽',troops:0}])
+    assert.equal(Object.hasOwn(arrived,'knownZeroTroopOfficers'),false)
+    assert.equal(cityTroopBreakdown(store,target.id).unassigned,150)
+    const loaded=new GameStore(f.storage,f.options)
+    assert.equal(loaded.load(),true)
+    assert.deepEqual(loaded.state.cities,store.state.cities)
+    assert.equal(cityTroopBreakdown(loaded,target.id).unassigned,150)
+  }
+})
+
+test('starvation or another destination-linked army blocks complete zero-arrival ledger preservation',()=>{
+  for(const kind of ['starved','active']){
+    const f=setup(),{store,source,target,days}=f
+    const destination=friendlyTarget(f)
+    Object.assign(destination,{officers:[{name:'測試武將',role:'officer'}],officerCount:1,
+      officerTroopAllocations:[{name:'測試武將',troops:50}]})
+    const army=queueMarch(store,{from:source.id,route:f.route,troops:0,
+      food:kind==='starved'?0:500,gold:0,officerNames:['關羽']})
+    if(kind==='active')store.state.armies.push({id:'army-existing',faction:'liu',from:target.id,
+      ...f.route[0],status:'waiting',officerNames:['測試武將']})
+    advanceMarchArmies(store,days)
+    assert.equal(army.status,'relocated')
+    assert.equal(store.state.cities[target.id].troops,200)
+    assert.equal(Object.hasOwn(store.state.cities[target.id],'officerTroopAllocations'),false)
+    assert.equal(Object.hasOwn(store.state.cities[target.id],'knownZeroTroopOfficers'),false)
+  }
+})

@@ -483,11 +483,16 @@ function trySettleCanonicalOwnedCity(store,army){
     // destination dispatch ledger.
     if(army.troops===0&&army.starving===false&&army.lastTurnStarvingDays===0&&
       army.starvingDaysTotal===0&&validBalance(target.troops)&&target.troops>0&&
-      !readArmies(store).some(other=>other!==army&&(other.from===id||
-        (Array.isArray(other.officerNames)&&other.officerNames.some(name=>
-          target.officers.some(row=>row?.name===name)))))){
+      !hasOtherLinkedArmy(id,target)){
       const breakdown=cityTroopBreakdown(store,id)
-      if(!['invalid-roster','unverified'].includes(breakdown.status)){
+      if(breakdown.status==='explicit-allocation'){
+        // An officer-only arrival cannot redistribute the destination's
+        // existing soldiers. Preserve its complete ledger and append zeros.
+        arrived.officerTroopAllocations=[
+          ...target.officerTroopAllocations.map(row=>({...row})),
+          ...names.map(name=>({name,troops:0})),
+        ]
+      }else if(!['invalid-roster','unverified'].includes(breakdown.status)){
         arrived.knownZeroTroopOfficers=[...breakdown.officers.filter(row=>row.troops===0).map(row=>row.name),...names]
       }
     }

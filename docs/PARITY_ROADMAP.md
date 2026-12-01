@@ -517,3 +517,9 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] Add an independent target-edition capture protocol, empty JSON template and CLI for training/recruitment measurements. Compare signed resource and personal-attribute deltas, reject duplicate after frames and malformed/unverified/wrong-edition records, and surface conflicting repeat results instead of averaging them. The report does not authorize runtime formula activation. No actual Chinese-edition captures are included.
 - [ ] Capture controlled original-game training/recruitment cases (see docs/MILITARY_OBSERVATION_CAPTURE.md), including other side effects and eligibility; calibrate settlement before changing the production campaign. No original evidence or canonical activation changes.
+
+
+### Fed officer-only arrival preserves explicit destination balances
+
+- [x] A fed zero-soldier relocation to another source-backed owned city with a complete stationary explicit allocation no longer downgrades that allocation to a partial known-zero ledger. Keep every existing personal balance and its persisted row order, append zero balances for the arriving officers, and retain the destination's unassigned pool. Both persistence paths roll back on failure; save/reload and starvation/linked-army guards are covered. The source ledger remains conservative, and no recruitment, training, combat formula or canonical activation is changed.
+- [ ] Original zero-soldier arrival and reassignment behavior remains to be measured in the Chinese edition; this is conservation of the existing runtime model, not a new verified original rule.

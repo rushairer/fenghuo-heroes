@@ -387,3 +387,9 @@ In canonical route editing only, A explicitly appends the unique nearest city/vi
 
 - [x] Production march officer selection displays known personal balances; START on the troop row uses the exact sum of the selected officers' positive combined explicit allocation, recalculates provisions and retains the provisional garrison guard. Route submission rechecks every reviewed personal balance, even if the total has not changed. Manual troop edits or deliberate officer changes clear the exact review. Unknown splits are not guessed. This is a provisional input shortcut, not measured original controls; the existing dispatch transaction owns the resource debit.
 - [ ] Original recruitment cost, population, individual capacity and training effects still require target-edition observations. No original evidence or canonical activation changes.
+
+
+### Fed officer-only arrival preserves explicit destination balances
+
+- [x] A fed zero-soldier relocation to another source-backed owned city with a complete stationary explicit allocation no longer downgrades that allocation to a partial known-zero ledger. Keep every existing personal balance and its persisted row order, append zero balances for the arriving officers, and retain the destination's unassigned pool. Both persistence paths roll back on failure; save/reload and starvation/linked-army guards are covered. The source ledger remains conservative, and no recruitment, training, combat formula or canonical activation is changed.
+- [ ] Original zero-soldier arrival and reassignment behavior remains to be measured in the Chinese edition; this is conservation of the existing runtime model, not a new verified original rule.
