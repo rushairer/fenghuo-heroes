@@ -7,6 +7,7 @@ import { domesticPlanCategory, domesticPlanForCity } from './domestic-plan.js'
 import { openingOfficerListForCity } from './officer-roster.js'
 import { inspectionActionDraftStatus, inspectionActionDraftSummary } from './inspection-action-draft.js'
 import { executeMarchTurn } from './march.js'
+import { battleCarryoverReady, resumeBattleSegment } from './battle-carryover.js'
 import { advanceTransportWindow } from './transport-runtime.js'
 import { assertSavedGameState } from './save-validation.js'
 import { WORLD_H, WORLD_W, cityWorldPoint } from './world.js'
@@ -289,9 +290,28 @@ export class GameStore {
     this.assertState()
     throw new Error('舊版通用即時戰鬥結算已退休；戰鬥結果必須由校準後的野戰／攻城狀態機提交。')
   }
+  // Explicit single-human intermission at the existing engineering day boundary.
+  // The ordinary month transaction retains ownership of movement and persistence.
+  suspendBattleSegment(){
+    this.assertState()
+    const conflict=this.pendingConflict
+    if(this.mode!=='march'||Object.hasOwn(this.state,'suspendedBattle')||
+      !battleCarryoverReady(this.state,conflict))throw new Error('此戰鬥不符合暫定跨月續戰條件。')
+    const previous=this.state.suspendedBattle
+    this.state.suspendedBattle=conflict
+    this.pendingConflict=null
+    try{return this.finishCurrentTurn()}
+    catch(error){
+      if(previous===undefined)delete this.state.suspendedBattle
+      else this.state.suspendedBattle=previous
+      this.pendingConflict=conflict
+      throw error
+    }
+  }
   finishCurrentTurn(){
     this.assertState()
     if(this.pendingConflict)throw new Error('戰鬥尚未結束，不能推進戰略回合。')
+    const previousPending=this.pendingConflict
     const previousMode=this.mode,previousFaction=this.humanFaction
     const monthAdvanced=this.isLastHumanTurn
     let taxSettlement=null
@@ -320,6 +340,13 @@ export class GameStore {
         this.state.month+=1
         if(this.state.month>12){this.state.month=1;this.state.year+=1}
         this.state.inspectionCategories={}
+        if(previousMode==='inspection'&&Object.hasOwn(this.state,'suspendedBattle')){
+          const suspended=this.state.suspendedBattle
+          if(!battleCarryoverReady(this.state,suspended))throw new Error('跨月戰鬥資料已變更，無法安全續戰。')
+          this.pendingConflict=resumeBattleSegment(suspended)
+          delete this.state.suspendedBattle
+          this.addLog('未決戰鬥續戰（暫定段落）。')
+        }
         // Engineering observation point, not a verified original settlement instant.
         taxSettlement=taxSettlementForMonth(this.state.month)
         if(taxSettlement){
@@ -338,6 +365,7 @@ export class GameStore {
       }
       for(const key of Object.keys(this.state))if(!Object.hasOwn(previous,key))delete this.state[key]
       Object.assign(this.state,previous)
+      this.pendingConflict=previousPending
       throw error
     }
   }
@@ -375,7 +403,10 @@ export class GameStore {
       if(!parsed.inspectionCategories)parsed.inspectionCategories={}
       if(!parsed.openingRosters)parsed.openingRosters=openingRosters(parsed.scenarioYear)
       const conflict=sanitizePendingConflict(savedConflict,parsed)
-      recoverOrphanedBattleArmyStatuses(parsed,conflict)
+      const hasSuspended=Object.hasOwn(parsed,'suspendedBattle')
+      if(hasSuspended&&(savedConflict||parsed.month%2!==1||
+        !battleCarryoverReady(parsed,parsed.suspendedBattle)))return false
+      recoverOrphanedBattleArmyStatuses(parsed,hasSuspended?parsed.suspendedBattle:conflict)
       this.state=parsed
       this.pendingConflict=conflict
       return true

@@ -224,8 +224,14 @@ export class FieldBattleScene{
     // timing yet. START after 結束 advances the day without combat effects.
     if(b==='START'&&this.runtime.ordersClosed){
       if(this.runtime.carryoverPending){
-        this.message='戰鬥已達30日段落；回到戰略月及下一段戰鬥的銜接尚未校準，請按 P 保存進度。'
-        this.app.audio.alert()
+        try{
+          this.app.store.suspendBattleSegment()
+          this.app.audio.confirm()
+          this.app.go('strategy')
+        }catch(error){
+          this.message=error.message??'暫定跨月續戰不可用。'
+          this.app.audio.alert()
+        }
         return
       }
       try{
@@ -235,7 +241,7 @@ export class FieldBattleScene{
           ?`我軍米-${next.rations[0].consumed}，敵軍米-${next.rations[1].consumed}${next.rations.some(row=>row.starving)?'；有缺糧部隊':''}。`
           :'兵糧資料不完整，未扣除。'
         this.message=next.segmentComplete
-          ?'已記錄30日戰鬥段落。'+ration+'未校準戰略銜接與勝負。'
+          ?'已記錄30日戰鬥段落。'+ration+'START 暫定跨月續戰，勝負未校準。'
           :`已手動進入第${this.runtime.day}日。`+ration+'交戰效果尚未校準。'
         this.app.audio.confirm()
       }catch(error){
@@ -570,7 +576,7 @@ export class FieldBattleScene{
     r.text(`目前命令：${orderLabel}`,12,196,6.5,'#e8dec4')
     r.text('A 戰力　C 命令　方向鍵捲動畫面',308,196,6.2,'#d0c5ad','right')
     const timingHint=this.runtime.carryoverPending
-      ?'30日段落已結束　P 保存離開'
+      ?'30日段落　START 暫定跨月　P 保存'
       :this.runtime.ordersClosed
         ?'START 手動換日（非原版計時）'
         :'未校準的傷害／速度／勝負公式不套用'

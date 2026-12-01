@@ -151,8 +151,14 @@ export class SiegeScene{
       }
       if(b==='C'){
         if(this.runtime.carryoverPending){
-          this.message='30日工程段落已結束；跨月續戰尚未校準。'
-          this.app.audio.alert()
+          try{
+            this.app.store.suspendBattleSegment()
+            this.app.audio.confirm()
+            this.app.go('strategy')
+          }catch(error){
+            this.message=error.message??'暫定跨月續戰不可用。'
+            this.app.audio.alert()
+          }
           return
         }
         this.orderMenu=true
@@ -193,7 +199,7 @@ export class SiegeScene{
           ?'攻方米-'+result.ration.consumed+(result.ration.starving?'；缺糧':'')+'。'
           :'攻方兵糧資料不完整，未扣除。'
         this.message=(result.carryoverPending
-          ?'30日工程段落已結束；保留攻城，待校準跨月續戰。'
+          ?'30日工程段落已結束；C 暫定跨月續戰。'
           :'工程預覽：進入第'+result.day+'日，未結算戰鬥。')+ration+'守方兵糧未校準。'
       }else if(this.orderKind==='move'){
         const name=names[this.orderIndex]
@@ -461,8 +467,8 @@ export class SiegeScene{
     }else{
       r.text(`主帥 ${this.runtime.commanderPreview?.officerName??'—'}（預覽）`,160,174,6.5,'#e5d4ac','center')
       r.text(`第${this.runtime.day}日　攻城 ${this.runtime.attackOrders} 次　城防 ${this.runtime.defenseRateSnapshot??'—'}`,160,185,7.5,COLORS.cyan,'center')
-      r.text(this.runtime.carryoverPending?'A 戰力　START 武將　B 中止確認':'C 命令　A 戰力　START 武將　B 中止確認',160,196,6.5,'#cfc19f','center')
-      r.text(this.runtime.carryoverPending?'30日工程段落已結束・跨月續戰未校準':'未校準城防下降量與入城戰概率不做假結算',160,210,5.8,'#8e846f','center')
+      r.text(this.runtime.carryoverPending?'C 暫定跨月　A 戰力　START 武將':'C 命令　A 戰力　START 武將　B 中止確認',160,196,6.5,'#cfc19f','center')
+      r.text(this.runtime.carryoverPending?'30日工程段落已結束・暫定跨月':'未校準城防下降量與入城戰概率不做假結算',160,210,5.8,'#8e846f','center')
     }
 
     if(this.inspection&&this.phase==='siege')this.drawInspection()

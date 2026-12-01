@@ -631,6 +631,7 @@ export class StrategyScene{
       return false
     }
     this.app.audio.confirm()
+    if(this.app.store.pendingConflict){this.app.go('strategy');return true}
     this.resetForActiveTurn()
     return true
   }
