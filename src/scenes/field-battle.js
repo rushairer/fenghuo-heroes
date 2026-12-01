@@ -23,6 +23,8 @@ import {
   setFieldBattleSpeed,
 } from '../game/field-battle-runtime.js'
 import { mdButton } from '../game/input.js'
+import { battleOfficerInspectionRows } from '../game/battle-officer-inspection.js'
+import { OFFICER_STATUS_FIELDS } from '../game/officer-roster.js'
 import {
   BATTLE_SQUAD_TYPES,
   formationRowSquads,
@@ -52,6 +54,7 @@ export class FieldBattleScene{
       ?(this.runtime.moveDraft.phase==='officer'?'move-officer':'move-destination')
       :null
     this.commandIndex=0
+    this.inspectionIndex=0
     this.tacticIndex=0
     this.scrollX=0
     this.scrollY=0
@@ -172,11 +175,8 @@ export class FieldBattleScene{
       return
     }
 
-    if(this.window==='status'){
-      if(b==='B'){
-        this.window=null
-        this.app.audio.cancel()
-      }
+    if(this.window==='status'||this.window==='officer-roster'||this.window==='officer-status'){
+      this.updateInspection(b)
       return
     }
 
@@ -261,6 +261,57 @@ export class FieldBattleScene{
       if(b==='DOWN')this.scrollY=clamp(this.scrollY+1,-8,8)
       this.app.audio.move()
     }
+  }
+
+  updateInspection(button){
+    if(button==='B'){
+      this.window=this.window==='officer-status'?'officer-roster':this.window==='officer-roster'?'status':null
+      this.app.audio.cancel()
+      return
+    }
+    const rows=battleOfficerInspectionRows(this.conflict,this.app.store)
+    this.inspectionIndex=clamp(this.inspectionIndex,0,Math.max(0,rows.length-1))
+    if(this.window==='status'){
+      if(button==='C'&&rows.length){
+        this.inspectionIndex=0
+        this.window='officer-roster'
+        this.app.audio.confirm()
+      }
+      return
+    }
+    if(!rows.length)return
+    if(button==='UP'||button==='DOWN'){
+      this.inspectionIndex=(this.inspectionIndex+rows.length+(button==='UP'?-1:1))%rows.length
+      this.app.audio.move()
+    }else if(button==='C'&&this.window==='officer-roster'){
+      this.window='officer-status'
+      this.app.audio.confirm()
+    }
+  }
+
+  drawOfficerInspection(){
+    const r=this.app.r
+    const rows=battleOfficerInspectionRows(this.conflict,this.app.store)
+    const index=clamp(this.inspectionIndex,0,Math.max(0,rows.length-1))
+    r.panel(18,20,284,166,'#050505','#9b6514')
+    if(this.window==='officer-roster'){
+      r.text('參戰武將・名冊預覽',160,30,10,'#efd27d','center')
+      const start=Math.max(0,Math.min(rows.length-7,index-3))
+      rows.slice(start,start+7).forEach((row,i)=>{
+        const active=start+i===index
+        r.text((active?'▶ ':'　')+(row.side==='attacker'?'攻方　':'守方　')+row.status.name,34,48+i*15,8,active?COLORS.cyan:'#ddd0ad')
+      })
+      if(!rows.length)r.text('無已記錄的參戰武將',160,86,8,'#ddd0ad','center')
+      r.text('C 查看　B 返回戰力',160,171,6,'#a99d82','center')
+      return
+    }
+    const row=rows[index]
+    r.text(row?.status.name??'—',160,30,11,'#efd27d','center')
+    OFFICER_STATUS_FIELDS.forEach((field,i)=>{
+      const x=30+(i%2)*140,y=49+Math.floor(i/2)*14
+      r.text(field.label+'　'+(row?.status[field.id]??'—'),x,y,8,'#ddd0ad')
+    })
+    r.text('↑↓ 換將　B 返回・戰鬥效果未校準',160,171,6,'#a99d82','center')
   }
 
   updateFormation(button){
@@ -550,8 +601,11 @@ export class FieldBattleScene{
       r.text(`敵方 兵${status.defender.troops} 攻${status.defender.attack??'—'} 士氣${status.defender.morale??'—'}`,65,104,7,df?.color??'#fff')
       r.text(`我方武將　${status.attacker.officers.join('、')||'—'}`,65,126,6.5,'#d8ccb0')
       r.text(`敵方武將　${status.defender.officers.join('、')||'—'}`,65,142,6.5,'#d8ccb0')
-      r.text('B 關閉',160,157,5.8,'#8e846f','center')
+      const hasOfficers=battleOfficerInspectionRows(this.conflict,this.app.store).length>0
+      r.text(hasOfficers?'C 武將　B 關閉':'B 關閉',160,157,5.8,'#8e846f','center')
     }
+
+    if(this.window==='officer-roster'||this.window==='officer-status')this.drawOfficerInspection()
 
     if(this.window==='command'){
       const context=this.commandContext()
