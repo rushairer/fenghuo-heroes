@@ -1,3 +1,4 @@
+import { dailyFoodFor } from './march.js'
 import { FIELD_BATTLE_COMMANDS, FIELD_BATTLE_TACTICS, fieldBattleCommandAvailable, fieldBattleCommandContext, fieldBattleTacticAvailable } from './field-battle-parity.js'
 import { OBSERVED_BATTLE_SEGMENT_DAYS, advanceBattleDay, battleDayState } from './battle-time-parity.js'
 import { normalizeFieldMoveDraft, validFieldMoveOrder } from './field-battle-move.js'
@@ -159,4 +160,70 @@ export function advanceFieldBattleDayRuntime(conflict,delta=1){
     runtime.ambush=false
   }
   return Object.freeze({...next})
+}
+
+
+// A battle day uses the same documented daily ration rule as marching.
+// The manual confirms consumption during combat, but the START/day clock
+// and integer rounding are still the existing engineering projection.
+// Legacy/ambiguous encounters must not partially debit one side.
+export function fieldBattleRationPlan(store,conflict){
+  if(store?.pendingConflict!==conflict||conflict?.kind!=='field')return null
+  const armies=store.state?.armies
+  if(!Array.isArray(armies)||conflict.attackerArmyId===conflict.defenderArmyId||
+    conflict.attacker===conflict.defender)return null
+  const count=value=>Number.isSafeInteger(value)&&value>=0
+  const validName=name=>typeof name==='string'&&name.length>0&&name.trim()===name
+  const plan=[]
+  for(const side of ['attacker','defender']){
+    const id=conflict[side+'ArmyId'],faction=conflict[side],names=conflict[side+'Officers']
+    if(!validName(id)||!validName(faction)||!Array.isArray(names)||!names.length||
+      !names.every(validName)||new Set(names).size!==names.length)return null
+    const matches=armies.filter(army=>army?.id===id)
+    if(matches.length!==1)return null
+    const army=matches[0]
+    if(army.faction!==faction||army.status!=='engaged'||
+      (side==='attacker'&&army.from!==conflict.from)||
+      !count(army.food)||!count(army.troops)||army.troops!==conflict[side+'Troops']||
+      army.officerCount!==names.length||!Array.isArray(army.officerNames)||
+      army.officerNames.length!==names.length||new Set(army.officerNames).size!==names.length||
+      !names.every(name=>army.officerNames.includes(name))||
+      !count(army.starvingDaysTotal))return null
+    if(armies.some(other=>other!==army&&Array.isArray(other?.officerNames)&&
+      other.officerNames.some(name=>names.includes(name))))return null
+    const ration=dailyFoodFor(army.troops,army.officerCount)
+    const consumed=Math.min(army.food,ration),starving=consumed<ration
+    const starvingDaysTotal=army.starvingDaysTotal+(starving?1:0)
+    if(!count(ration)||!count(starvingDaysTotal))return null
+    plan.push({army,side,ration,consumed,starving,starvingDaysTotal})
+  }
+  return plan
+}
+
+// The explicit day boundary and both army debits are a single durable write.
+// No casualty, health, tactical movement or battle result is calculated.
+export function advanceFieldBattleDayForStore(store,conflict=store?.pendingConflict){
+  if(!conflict||store?.pendingConflict!==conflict)throw new Error('部隊戰資料已變更。')
+  const previous=conflict.runtime
+  const state=store.state,oldArmies=state?.armies
+  const plan=fieldBattleRationPlan(store,conflict)
+  try{
+    const next=advanceFieldBattleDayRuntime(conflict)
+    if(plan){
+      state.armies=oldArmies.map(army=>{
+        const entry=plan.find(item=>item.army===army)
+        return entry?{...army,food:army.food-entry.consumed,dailyFood:entry.ration,
+          starving:entry.starving,starvingDaysTotal:entry.starvingDaysTotal,
+          lastTurnFoodConsumed:entry.consumed,lastTurnStarvingDays:entry.starving?1:0}:army
+      })
+    }
+    store.save()
+    return Object.freeze({...next,rations:plan?Object.freeze(plan.map(({side,ration,consumed,starving})=>
+      Object.freeze({side,ration,consumed,starving}))):null})
+  }catch(error){
+    if(previous===undefined)delete conflict.runtime
+    else conflict.runtime=previous
+    if(plan)state.armies=oldArmies
+    throw error
+  }
 }

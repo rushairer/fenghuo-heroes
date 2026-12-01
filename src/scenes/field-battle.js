@@ -15,7 +15,7 @@ import {
   fieldBattleTacticOrder,
 } from '../game/field-battle-parity.js'
 import {
-  advanceFieldBattleDayRuntime,
+  advanceFieldBattleDayForStore,
   ensureFieldBattleRuntime,
   setFieldBattleAmbush,
   setFieldBattleOrder,
@@ -228,12 +228,21 @@ export class FieldBattleScene{
         this.app.audio.alert()
         return
       }
-      const applied=this.persistBattleMutation(()=>advanceFieldBattleDayRuntime(this.conflict))
-      if(!applied.ok)return
-      this.message=applied.value.segmentComplete
-        ?'已記錄30日戰鬥段落。未校準戰略銜接與勝負，不會自動結算。'
-        :`已手動進入第${this.runtime.day}日；戰鬥時鐘和交戰效果未校準，本次只重開命令。`
-      this.app.audio.confirm()
+      try{
+        const next=advanceFieldBattleDayForStore(this.app.store,this.conflict)
+        this.runtime=ensureFieldBattleRuntime(this.conflict)
+        const ration=next.rations
+          ?`我軍米-${next.rations[0].consumed}，敵軍米-${next.rations[1].consumed}${next.rations.some(row=>row.starving)?'；有缺糧部隊':''}。`
+          :'兵糧資料不完整，未扣除。'
+        this.message=next.segmentComplete
+          ?'已記錄30日戰鬥段落。'+ration+'未校準戰略銜接與勝負。'
+          :`已手動進入第${this.runtime.day}日。`+ration+'交戰效果尚未校準。'
+        this.app.audio.confirm()
+      }catch(error){
+        this.runtime=ensureFieldBattleRuntime(this.conflict)
+        this.message='戰鬥命令未保存：'+(error instanceof Error?error.message:'存儲不可用')
+        this.app.audio.alert()
+      }
       return
     }
 
