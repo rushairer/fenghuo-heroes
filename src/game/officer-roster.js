@@ -1,4 +1,4 @@
-import { stationedOfficerTroops } from './city-troop-breakdown.js'
+import { cityTroopBreakdown, stationedOfficerTroops } from './city-troop-breakdown.js'
 
 export const OFFICER_STATUS_FIELDS = Object.freeze([
   Object.freeze({ id:'level', label:'水平' }),
@@ -119,12 +119,27 @@ export function officerStatusProjection(row) {
   })
 }
 
-// Keep battle/name-only projections independent of city balances. Only the
-// city drilldown can prove a stationed officer's current zero balance.
+// Personal morale belongs to the officer row, not the city training total.
+// Optional explicit values are runtime data, not proof of an original cap or formula.
+export function validOfficerMorale(value){
+  return Number.isSafeInteger(value)&&value>=0
+}
+
+export function stationedOfficerMorale(store,cityId,name){
+  const split=cityTroopBreakdown(store,cityId)
+  if(!split.officers.some(row=>row.name===name))return null
+  const row=store.state.cities[cityId].officers.find(item=>item?.name===name)
+  return validOfficerMorale(row?.morale)?row.morale:null
+}
+
+// Keep battle/name-only projections independent of city balances.
 export function officerStatusProjectionForCity(store,cityId,row){
   const projection=officerStatusProjection(row)
   if(!projection)return null
   const troops=stationedOfficerTroops(store,cityId,row.name)
+  const morale=stationedOfficerMorale(store,cityId,row.name)
+  if(morale!==null)return Object.freeze({...projection,troops,morale,
+    evidence:'explicit-runtime-officer-morale; remaining-status-values-unverified'})
   return troops===null?projection:Object.freeze({...projection,troops,
     evidence:'derived-city-troop-balance; other-status-values-unverified'})
 }

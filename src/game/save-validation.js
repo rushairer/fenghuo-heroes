@@ -3,6 +3,7 @@ import { FACTION_BY_ID } from './data.js'
 import { armyIdentityErrors } from './army-identity.js'
 import { transportLedgerErrors } from './transport-runtime.js'
 import { isDomesticPlanCommand, validDomesticPlan } from './domestic-plan.js'
+import { validOfficerMorale } from './officer-roster.js'
 import { marchAssignedTroopRows, validKnownZeroTroopOfficers, validOfficerTroopAllocations } from './city-troop-breakdown.js'
 
 // Validation precedes assigning an untrusted browser save to GameStore.
@@ -71,6 +72,10 @@ export function validateSavedGameState(state,mapProfile){
       }
       if(!validKnownZeroTroopOfficers(city))errors.push('invalid-known-zero-officers:'+id)
       if(!validOfficerTroopAllocations(city))errors.push('invalid-officer-troop-allocations:'+id)
+      if(Array.isArray(city.officers)&&city.officers.some(row=>isObject(row)&&
+        Object.hasOwn(row,'morale')&&!validOfficerMorale(row.morale))){
+        errors.push('invalid-officer-morale:'+id)
+      }
       if(city.officers!=null&&!Array.isArray(city.officers)){
         errors.push('invalid-officers:'+id)
       }
