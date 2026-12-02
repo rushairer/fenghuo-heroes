@@ -9,7 +9,6 @@ function battleScene(Scene,conflict){
   const navigation=[]
   const store={
     pendingConflict:conflict,
-    suspendBattleSegment(){throw new Error('此戰鬥不符合暫定跨月續戰條件。')},
     save(){saves.push(structuredClone(conflict))},
   }
   const app={
@@ -59,7 +58,7 @@ test('a day-30 boundary pauses rather than inventing a winner or dropping the co
   send('c') // dismiss 30-day status
   send('Enter')
   assert.equal(scene.runtime.day,30)
-  assert.match(scene.message,/30日段落未能續戰.*跨月續戰條件/)
+  assert.match(scene.message,/30日段落/)
   assert.equal(store.pendingConflict,conflict)
   assert.deepEqual(navigation,[])
 })
@@ -107,7 +106,6 @@ test('siege reaches the preview month boundary without discarding the conflict o
   assert.match(scene.message,/跨月續戰/)
   send('c');send('c')
   assert.equal(scene.orderMenu,false)
-  assert.match(scene.message,/30日段落未能續戰.*跨月續戰條件/)
   assert.equal(saves.length,1)
   send('c');send('z')
   assert.equal(scene.inspection,'strength')

@@ -156,7 +156,7 @@ export class SiegeScene{
             this.app.audio.confirm()
             this.app.go('strategy')
           }catch(error){
-            this.message='30日段落未能續戰：'+(error instanceof Error?error.message:'暫定跨月續戰不可用。')
+            this.message=error.message??'暫定跨月續戰不可用。'
             this.app.audio.alert()
           }
           return

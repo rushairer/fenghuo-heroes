@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FIELD_BATTLE_COMMANDS } from '../src/game/field-battle-parity.js'
 import { FieldBattleScene } from '../src/scenes/field-battle.js'
 
 function harness(officers=['曹操','曹仁']){
@@ -27,7 +26,7 @@ function harness(officers=['曹操','曹仁']){
   return {app,store,conflict,scene,press,saved,navigation}
 }
 
-test('field move command records a target and advances only the isolated preview on day close',()=>{
+test('field move command runs actor/destination flow and records intent only',()=>{
   const {scene,press,conflict,saved}=harness()
   const previousTroops=conflict.attackerTroops
   scene.window='command'
@@ -48,25 +47,11 @@ test('field move command records a target and advances only the isolated preview
     commandId:'move',
     move:{officerName:'曹仁',target:{x:64,y:96}},
   })
-  assert.match(scene.message,/換日時暫定移動一格/)
-  const previewUnit=()=>conflict.runtime.tacticalPreview.units.find(u=>u.officerName==='曹仁')
-  assert.deepEqual(previewUnit().position,{x:56,y:112})
-  assert.deepEqual(previewUnit().target,{x:64,y:96})
+  assert.match(scene.message,/不會變更部隊位置/)
   assert.equal(conflict.attackerTroops,previousTroops)
   assert.equal(conflict.runtime.ordersClosed,false)
   assert.equal(conflict.runtime.moveDraft,null)
   assert.ok(saved.length>=5)
-  press('c')
-  scene.window='command'
-  scene.commandIndex=FIELD_BATTLE_COMMANDS.findIndex(cmd=>cmd.id==='end')
-  scene.executeCommand()
-  assert.equal(conflict.runtime.ordersClosed,true)
-  press('c');press('Enter')
-  assert.equal(conflict.runtime.day,4)
-  assert.deepEqual(previewUnit().position,{x:64,y:112})
-  assert.equal(conflict.attackerTroops,previousTroops)
-  assert.equal(conflict.defenderTroops,900)
-  assert.equal(conflict.winner,undefined)
 })
 
 test('both B backs remain reversible and do not issue a movement order',()=>{

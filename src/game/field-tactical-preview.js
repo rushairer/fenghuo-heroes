@@ -50,9 +50,21 @@ export function holdTacticalPreview(c,p){
   return next
 }
 const contact=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))<=g.step
-export function tacticalPreviewContacts(p){
+// Preserve both identities even when one attacker contacts several defenders.
+export function tacticalPreviewContactPairs(p){
   const units=p?.units??[]
-  return units.filter(a=>a.side==='attacker'&&units.some(b=>b.side==='defender'&&contact(a.position,b.position))).map(row=>row.officerName)
+  const pairs=[]
+  for(const a of units){
+    if(a.side!=='attacker')continue
+    for(const b of units){
+      if(b.side==='defender'&&contact(a.position,b.position))
+        pairs.push({attackerName:a.officerName,defenderName:b.officerName})
+    }
+  }
+  return pairs
+}
+export function tacticalPreviewContacts(p){
+  return [...new Set(tacticalPreviewContactPairs(p).map(pair=>pair.attackerName))]
 }
 export function advanceTacticalPreview(c,p){
   const next=normalizeTacticalPreview(c,p)
