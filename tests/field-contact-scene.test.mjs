@@ -157,3 +157,24 @@ test('named duel preparation reviews explicit deployed inventory without changin
   assert.match(scene.message,/已變更/)
   assert.equal(saveCount(),0)
 })
+
+test('A enables opponent approach only in the local rehearsal; contact freezes it without saving',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  scene.runtime=conflict.runtime
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('c');press('c')
+  assert.equal(scene.closeSquads.enemyOrder,'hold')
+  press('z');press('Enter')
+  assert.equal(scene.closeSquads.enemy.x,16)
+  press('z');press('Enter')
+  assert.equal(scene.closeSquads.enemy.x,16)
+  press('z')
+  for(let i=0;i<14;i++)press('Enter')
+  assert.deepEqual(scene.closeSquads.duelContact,{attackerName:'A',defenderName:'B'})
+  const stopped=scene.closeSquads
+  press('z');press('Enter')
+  assert.equal(scene.closeSquads,stopped)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})

@@ -579,3 +579,9 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] Reuse the existing manual/automatic mode vocabulary and cycling rule in the field contact preparation after an explicit attacker weapon choice. The local state machine supports weapon → mode → confirmed preview, reversible B navigation and stale-inventory rejection at each stage. Unknown/empty own inventory blocks progression; confirmed mode cannot launch the QA simulator or change resources, time, equipment or saves. Explain distinct missing enemy inventory/selection and uncalibrated strength, weight, stamina and effects.
 - [ ] Capture target-edition weapon list and strength/weight values, both officers' pre/post stamina, opponent selection, manual/auto outcomes, and return to the unit battle using the same repeatable starting save. Do not assign synthetic HP or apply an invented formula to the campaign. The local review and its controls remain engineering conventions, not a verified duel launch.
+
+
+### Optional opposing commander movement (2026-12-03)
+
+- [x] In the existing isolated normal-speed close squad rehearsal, A switches the known enemy commander between stationary hold (default) and deterministic approach toward the friendly commander. Both sides calculate steps from the same prior-position snapshot. Same-cell overlap or exchanged cells stops both sides at the existing named duel preparation barrier; an ordinary squad overlap does not trigger a duel. The mode and all positions remain transient, and no campaign save, clock, actual troop count, morale, damage or result changes.
+- [ ] Enemy squad allocations, formation deployment and tactical AI decision rules still require direct target-edition observations. Approach, A toggle, one-cell steps and exchanged-cell detection are engineering choices, not original behavior claims. No original evidence or canonical activation changed.

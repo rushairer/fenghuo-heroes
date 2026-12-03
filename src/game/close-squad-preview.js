@@ -23,7 +23,7 @@ export function initialCloseSquadPreview(conflict,plan,pair){
         x:4+Math.floor(index/5),y:2+2*(index%5),order:'hold'})
     }
   }
-  return {status:'engineering-preview',actors,enemy:{...enemy,officerName:pair.defenderName},ticks:0,duelContact:null}
+  return {status:'engineering-preview',actors,enemy:{...enemy,officerName:pair.defenderName},ticks:0,duelContact:null,enemyOrder:'hold'}
 }
 
 export function orderCloseSquadPreview(state,actorId,order){
@@ -31,6 +31,21 @@ export function orderCloseSquadPreview(state,actorId,order){
     !state.actors.some(actor=>actor.id===actorId))return state
   return {...state,actors:state.actors.map(actor=>actor.id===actorId?{...actor,order}:actor)}
 }
+
+// Optional deterministic opponent behavior for rehearsal only. It is not
+// a claim about original enemy AI and never invents defending squad counts.
+export function setCloseEnemyOrder(state,order){
+  if(!state||state.duelContact||!['hold','approach'].includes(order)||
+    (state.enemyOrder??'hold')===order)return state
+  return {...state,enemyOrder:order}
+}
+
+function approach(position,target){
+  const {x,y}=position
+  return x!==target.x?{x:x+Math.sign(target.x-x),y}:
+    {x,y:y+Math.sign(target.y-y)}
+}
+const sameCell=(a,b)=>a.x===b.x&&a.y===b.y
 
 export function advanceCloseSquadPreview(state){
   if(!state||state.duelContact)return state
@@ -41,15 +56,20 @@ export function advanceCloseSquadPreview(state){
     if(actor.order==='up')y--
     if(actor.order==='down')y++
     if(actor.order==='approach'){
-      if(x!==state.enemy.x)x+=Math.sign(state.enemy.x-x)
-      else if(y!==state.enemy.y)y+=Math.sign(state.enemy.y-y)
+      const next=approach(actor,state.enemy)
+      x=next.x;y=next.y
     }
     return {...actor,x:clamp(x,limits.x),y:clamp(y,limits.y)}
   })
+  const priorCommander=state.actors.find(actor=>actor.type==='officer')
   const commander=actors.find(actor=>actor.type==='officer')
-  // JP manual p.35: opposing officers touching triggers a duel. Exact
-  // overlap on this local grid is provisional, and never applies a result.
-  const duelContact=commander&&commander.x===state.enemy.x&&commander.y===state.enemy.y
-    ?{attackerName:commander.label,defenderName:state.enemy.officerName}:null
-  return {...state,ticks:state.ticks+1,actors,duelContact}
+  // Both moves use the pre-step snapshot, not whichever side updates first.
+  const enemy=state.enemyOrder==='approach'&&priorCommander
+    ?{...state.enemy,...approach(state.enemy,priorCommander)}:state.enemy
+  // An overlap OR exchanged adjacent cells is contact in this discrete
+  // rehearsal. The latter prevents simultaneous movement tunneling.
+  const exchanged=commander&&priorCommander&&sameCell(commander,state.enemy)&&sameCell(enemy,priorCommander)
+  const duelContact=commander&&(sameCell(commander,enemy)||exchanged)
+    ?{attackerName:commander.label,defenderName:enemy.officerName}:null
+  return {...state,ticks:state.ticks+1,actors,enemy,duelContact}
 }

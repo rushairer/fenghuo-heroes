@@ -38,7 +38,7 @@ import {
 } from '../game/field-battle-move.js'
 
 import { tacticalPreviewContacts, tacticalPreviewContactPairs, normalizeTacticalPreview } from '../game/field-tactical-preview.js'
-import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview } from '../game/close-squad-preview.js'
+import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder } from '../game/close-squad-preview.js'
 import { DUEL_MODES } from '../game/duel-parity.js'
 import { initialDuelPreparationPreview, transitionDuelPreparationPreview, duelPreparationBlockers } from '../game/duel-preparation-preview.js'
 import { CLOSE_FORMATION_COUNT, initialCloseFormationPreview, transitionCloseFormationPreview } from '../game/close-battle-formation.js'
@@ -392,6 +392,10 @@ export class FieldBattleScene{
       }
       return
     }
+    if(button==='A'){
+      this.closeSquads=setCloseEnemyOrder(state,state.enemyOrder==='approach'?'hold':'approach')
+      this.app.audio.move();return
+    }
     if(button==='UP'||button==='DOWN'){
       this.closeActorIndex=(this.closeActorIndex+state.actors.length+(button==='UP'?-1:1))%state.actors.length
       this.closeOrderIndex=CLOSE_SQUAD_ORDERS.findIndex(o=>o.id===state.actors[this.closeActorIndex].order)
@@ -497,9 +501,10 @@ export class FieldBattleScene{
       r.text('C 武器預覽　B 返回・不結算勝負',160,188,6,'#a99d82','center')
       return
     }
-    r.text('命令：'+CLOSE_SQUAD_ORDERS[this.closeOrderIndex].label,160,146,8,COLORS.cyan,'center')
+    r.text('命令：'+CLOSE_SQUAD_ORDERS[this.closeOrderIndex].label+'　敵將：'+
+      (state.enemyOrder==='approach'?'接近':'待機'),160,146,8,COLORS.cyan,'center')
     r.text('↑↓ 選隊　←→ 選令　C 下令',160,161,7,'#a99d82','center')
-    r.text('START 演練一步　B 返回',160,174,7,'#a99d82','center')
+    r.text('A 切換敵將　START 一步　B 返回',160,174,7,'#a99d82','center')
     r.text('非原版座標／陣形・不計傷亡或退卻',160,188,6,'#a99d82','center')
   }
 

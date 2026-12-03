@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview } from '../src/game/close-squad-preview.js'
+import { initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder } from '../src/game/close-squad-preview.js'
 
 const conflict={attackerOfficers:['A','B'],defenderOfficers:['C']}
 const pair={attackerName:'B',defenderName:'C'}
@@ -45,4 +45,44 @@ test('only opposing commander overlap triggers a named duel contact and freezes 
   assert.equal(advanceCloseSquadPreview(state),state)
   assert.equal(orderCloseSquadPreview(state,'officer','left'),state)
   assert.equal(prior.duelContact,null)
+})
+
+test('optional opposing commander approaches the prior friendly position, and hold stops it',()=>{
+  const initial=initialCloseSquadPreview(conflict,plan,pair)
+  assert.equal(initial.enemyOrder,'hold')
+  const active=setCloseEnemyOrder(initial,'approach')
+  const next=advanceCloseSquadPreview(active)
+  assert.equal(next.enemy.x,16)
+  assert.equal(next.enemy.y,6)
+  assert.deepEqual(next.actors,initial.actors)
+  assert.equal(initial.enemy.x,17)
+  assert.equal(setCloseEnemyOrder(active,'unknown'),active)
+  const held=setCloseEnemyOrder(next,'hold')
+  assert.deepEqual(advanceCloseSquadPreview(held).enemy,held.enemy)
+})
+
+test('simultaneous commander approach detects exchanged cells and freezes both sides',()=>{
+  let state=initialCloseSquadPreview(conflict,plan,pair)
+  state=setCloseEnemyOrder(state,'approach')
+  state=orderCloseSquadPreview(state,'officer','approach')
+  for(let i=0;i<7;i++)state=advanceCloseSquadPreview(state)
+  assert.equal(state.duelContact,null)
+  assert.deepEqual([state.actors[0].x,state.enemy.x],[9,10])
+  const stopped=advanceCloseSquadPreview(state)
+  assert.deepEqual([stopped.actors[0].x,stopped.enemy.x],[10,9])
+  assert.deepEqual(stopped.duelContact,{attackerName:'B',defenderName:'C'})
+  assert.equal(advanceCloseSquadPreview(stopped),stopped)
+  assert.equal(setCloseEnemyOrder(stopped,'hold'),stopped)
+})
+
+test('moving enemy can reach a waiting commander but ordinary squad overlap is not a duel',()=>{
+  let state=setCloseEnemyOrder(initialCloseSquadPreview(conflict,plan,pair),'approach')
+  // Place one ordinary squad on the enemy path, not on the commander.
+  state={...state,actors:state.actors.map((a,i)=>i===1?{...a,x:16,y:6}:a)}
+  state=advanceCloseSquadPreview(state)
+  assert.equal(state.enemy.x,16)
+  assert.equal(state.duelContact,null)
+  for(let i=0;i<14;i++)state=advanceCloseSquadPreview(state)
+  assert.deepEqual(state.duelContact,{attackerName:'B',defenderName:'C'})
+  assert.equal(state.ticks,15)
 })
