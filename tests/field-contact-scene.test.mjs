@@ -93,3 +93,23 @@ test('no confirmed squad plan blocks rehearsal without advancing the campaign',(
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
+
+
+test('commander contact pauses local rehearsal without strategic effects or save',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  scene.runtime=conflict.runtime
+  const before=structuredClone(conflict)
+  press('Enter');press('ArrowDown');press('c');press('c');press('c')
+  assert.equal(scene.closeSquads.enemy.officerName,'C')
+  press('ArrowLeft');press('c')
+  for(let i=0;i<15;i++)press('Enter')
+  assert.deepEqual(scene.closeSquads.duelContact,{attackerName:'A',defenderName:'C'})
+  const stopped=scene.closeSquads
+  press('Enter');press('ArrowRight');press('c')
+  assert.equal(scene.closeSquads,stopped)
+  press('x');press('x');press('x');press('x')
+  assert.equal(scene.window,null)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})

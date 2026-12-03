@@ -5,3 +5,8 @@ Named contact pairs are derived from validated provisional positions. START open
 ## Independent squad command rehearsal
 
 After normal-speed formation confirmation, C opens the rehearsal when the selected attacking officer has a valid confirmed squad plan. Up/down selects an actor, left/right selects a command, C assigns it, START steps the local grid, B returns. One actor represents each planned squad plus the commander. Positions are neutral staging coordinates, not the selected original formation. The enemy commander marker is a stationary reference; no defender squad count is invented. Direction, approach and hold move only local actors; retreat timing and resolution remain blocked. No saves, resources, battle day or combat outcomes change.
+
+
+## Commander contact and duel preparation
+
+Japanese manual p.35 (https://segaretro.org/images/8/8a/Sangokushiretsuden_md_jp_manual.pdf#page=35) describes automatic entry into a duel when opposing officers contact during unit combat. The normal-speed rehearsal now retains the selected defender identity and stops local command execution on commander-to-commander overlap, showing a named duel-preparation notice. Ordinary squad overlap does not trigger it. Exact grid overlap, stationary defender and B return remain engineering conventions. The existing duel QA uses synthetic weapons; do not launch it as a campaign duel or assign fictitious weapons, health or results. No strategic state, battle day, or saves change. Direct target-edition capture of collision radius, inventory, duel entry and consequences remains required.

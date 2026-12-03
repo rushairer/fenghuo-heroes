@@ -28,3 +28,21 @@ test('orders affect only one actor, approach stops at target, hold stops movemen
   state=orderCloseSquadPreview(state,'officer','hold')
   assert.deepEqual(advanceCloseSquadPreview(state).actors,state.actors)
 })
+
+
+test('only opposing commander overlap triggers a named duel contact and freezes rehearsal',()=>{
+  let state=initialCloseSquadPreview(conflict,plan,pair)
+  state=orderCloseSquadPreview(state,'infantry-1','approach')
+  for(let i=0;i<40;i++)state=advanceCloseSquadPreview(state)
+  assert.equal(state.duelContact,null)
+  state=orderCloseSquadPreview(state,'officer','approach')
+  for(let i=0;i<14;i++)state=advanceCloseSquadPreview(state)
+  assert.equal(state.duelContact,null)
+  const prior=state
+  state=advanceCloseSquadPreview(state)
+  assert.deepEqual(state.duelContact,{attackerName:'B',defenderName:'C'})
+  assert.equal(state.ticks,prior.ticks+1)
+  assert.equal(advanceCloseSquadPreview(state),state)
+  assert.equal(orderCloseSquadPreview(state,'officer','left'),state)
+  assert.equal(prior.duelContact,null)
+})

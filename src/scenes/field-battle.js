@@ -374,6 +374,7 @@ export class FieldBattleScene{
   updateCloseSquads(button){
     const state=this.closeSquads
     if(button==='B'){this.closeSquads=null;this.app.audio.cancel();return}
+    if(state.duelContact)return
     if(button==='UP'||button==='DOWN'){
       this.closeActorIndex=(this.closeActorIndex+state.actors.length+(button==='UP'?-1:1))%state.actors.length
       this.closeOrderIndex=CLOSE_SQUAD_ORDERS.findIndex(o=>o.id===state.actors[this.closeActorIndex].order)
@@ -410,6 +411,13 @@ export class FieldBattleScene{
       const label=CLOSE_SQUAD_ORDERS.find(o=>o.id===actor.order).label
       r.text((active?'▶ ':'　')+actor.label+' '+label,157,59+i*14,7,active?COLORS.cyan:'#ddd0ad')
     })
+    if(state.duelContact){
+      r.text('武將接觸・一騎討預備',160,146,9,COLORS.cyan,'center')
+      r.text(state.duelContact.attackerName+' ／ '+state.duelContact.defenderName,160,161,8,'#efd27d','center')
+      r.text('武器資料未校準・演練暫停',160,174,7,'#a99d82','center')
+      r.text('B 返回・不結算勝負',160,188,6,'#a99d82','center')
+      return
+    }
     r.text('命令：'+CLOSE_SQUAD_ORDERS[this.closeOrderIndex].label,160,146,8,COLORS.cyan,'center')
     r.text('↑↓ 選隊　←→ 選令　C 下令',160,161,7,'#a99d82','center')
     r.text('START 演練一步　B 返回',160,174,7,'#a99d82','center')
