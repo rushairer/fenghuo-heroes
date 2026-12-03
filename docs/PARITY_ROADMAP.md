@@ -567,3 +567,9 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] Japanese manual p.35 (https://segaretro.org/images/8/8a/Sangokushiretsuden_md_jp_manual.pdf#page=35) describes automatic entry into a duel when opposing officers contact during unit combat. The normal-speed rehearsal now retains the selected defender identity and stops local command execution on commander-to-commander overlap, showing a named duel-preparation notice. Ordinary squad overlap does not trigger it. Exact grid overlap, stationary defender and B return remain engineering conventions. The existing duel QA uses synthetic weapons; do not launch it as a campaign duel or assign fictitious weapons, health or results. No strategic state, battle day, or saves change. Direct target-edition capture of collision radius, inventory, duel entry and consequences remains required.
 
+
+
+### Named duel weapon preparation (2026-12-03)
+
+- [x] On a named commander-contact barrier, C opens a transient weapon review. A new optional officer `duelWeaponInventory` stores distinct explicit labels only; legacy absence is unknown, an empty array is known empty, and malformed arrays are rejected on save load. The existing canonical deployed-officer identity guards resolve both participants independently; no QA weapons or inferred inventory enter the campaign. Known attacker choices can be reviewed and confirmed without modifying equipment, day, resources or saves. Changed inventory invalidates the review. B returns to the frozen contact.
+- [ ] Original inventories, weapon identity/strength/weight, defender choice, stamina, actual duel launch and consequences remain uncalibrated. No original evidence or default canonical activation changes. The optional field, label bounds and C/B flow are engineering conventions, not measured original controls.

@@ -1,3 +1,4 @@
+import { officerDuelInventory } from './officer-duel-inventory.js'
 import { officerStatusProjection, validOfficerMorale } from './officer-roster.js'
 import { marchAssignedTroopRows, validOfficerTroopAllocations } from './city-troop-breakdown.js'
 
@@ -43,8 +44,9 @@ function deployedStatus(store,conflict,side,name){
       (Array.isArray(other?.officerNames)&&other.officerNames.some(n=>
         city.officers.some(row=>row.name===String(n).trim())))))
   const troops=exact?snapshot.find(row=>row.name===name)?.troops??null:null
-  if(morale===null&&troops===null)return base
-  return Object.freeze({...base,morale,troops,evidence:'explicit-runtime-deployed-officer; tactical-effects-unverified'})
+  const inventory=officerDuelInventory(person)
+  if(morale===null&&troops===null&&inventory===null)return base
+  return Object.freeze({...base,morale,troops,...(inventory===null?{}:{duelWeaponInventory:inventory}),evidence:'explicit-runtime-deployed-officer; tactical-effects-unverified'})
 }
 
 // Only conflict participants, never a faction-wide opening roster or
@@ -62,3 +64,22 @@ export function battleOfficerInspectionRows(conflict,store=null){
   return Object.freeze(rows)
 }
 
+
+ // Read the two actual contact participants independently. Unknown inventory
+ // must not fall back to the isolated duel QA weapons.
+export function fieldDuelPreparation(conflict,store,pair){
+  if(conflict?.kind!=='field'||!pair||store?.pendingConflict!==conflict||
+    typeof pair.attackerName!=='string'||typeof pair.defenderName!=='string'||
+    pair.attackerName===pair.defenderName)return null
+  const names=[conflict.attackerOfficers,conflict.defenderOfficers]
+  if(!names.every(ns=>Array.isArray(ns)&&ns.every(n=>typeof n==='string'&&n.length&&n.trim()===n))||
+    new Set(names.flat()).size!==names[0].length+names[1].length||
+    !names[0].includes(pair.attackerName)||!names[1].includes(pair.defenderName))return null
+  const rows=battleOfficerInspectionRows(conflict,store)
+  const participant=(side,name)=>{
+    const status=rows.find(row=>row.side===side&&row.status.name===name)?.status
+    return Object.freeze({name,weapons:status?.duelWeaponInventory??null})
+  }
+  return Object.freeze({attacker:participant('attacker',pair.attackerName),
+    defender:participant('defender',pair.defenderName),applied:false})
+}

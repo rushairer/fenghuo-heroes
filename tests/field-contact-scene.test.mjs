@@ -108,8 +108,41 @@ test('commander contact pauses local rehearsal without strategic effects or save
   const stopped=scene.closeSquads
   press('Enter');press('ArrowRight');press('c')
   assert.equal(scene.closeSquads,stopped)
-  press('x');press('x');press('x');press('x')
+  assert.equal(scene.duelPrep.review.attacker.weapons,null)
+  assert.equal(scene.duelPrep.review.defender.weapons,null)
+  press('c')
+  assert.equal(scene.duelPrep.selected,null)
+  press('x');press('x');press('x');press('x');press('x')
   assert.equal(scene.window,null)
   assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
+
+test('named duel preparation reviews explicit deployed inventory without changing the save',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  Object.assign(conflict,{attacker:'cao',defender:'liu',from:'home',attackerArmyId:'a',defenderArmyId:'b'})
+  const state={scenarioYear:189,scenarioOwnershipStatus:'source-backed-189',scenarioEconomyStatus:'source-backed-189',
+    scenarioOfficerPlacementStatus:'source-backed-189',
+    armies:[{id:'a',faction:'cao',from:'home',status:'engaged',officerNames:['A']},
+      {id:'b',faction:'liu',from:'enemy',status:'engaged',officerNames:['B','C']}],
+    cities:{home:{owner:'cao',officerCount:1,officers:[{name:'A',role:'officer',duelWeaponInventory:['測試甲','測試乙']}]},
+      enemy:{owner:'liu',officerCount:2,officers:[{name:'B',role:'officer'},{name:'C',role:'officer',duelWeaponInventory:[]}]}}}
+  Object.assign(scene.app.store,{state,mapProfile:{canonical:true,cityById:{home:{},enemy:{}}}})
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  scene.runtime=conflict.runtime
+  const before=structuredClone({state,conflict})
+  press('Enter');press('ArrowDown');press('c');press('c');press('c')
+  press('ArrowLeft');press('c')
+  for(let i=0;i<15;i++)press('Enter')
+  press('c');press('ArrowDown');press('c')
+  assert.equal(scene.duelPrep.selected,'測試乙')
+  assert.deepEqual(scene.duelPrep.review.defender.weapons,[])
+  assert.equal(scene.duelPrep.review.applied,false)
+  assert.deepEqual({state,conflict},before)
+  assert.equal(saveCount(),0)
+  state.cities.home.officers[0].duelWeaponInventory=['測試甲']
+  press('c')
+  assert.equal(scene.duelPrep,null)
+  assert.match(scene.message,/已變更/)
   assert.equal(saveCount(),0)
 })

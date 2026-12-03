@@ -3,6 +3,7 @@ import { FACTION_BY_ID } from './data.js'
 import { armyIdentityErrors } from './army-identity.js'
 import { transportLedgerErrors } from './transport-runtime.js'
 import { isDomesticPlanCommand, validDomesticPlan } from './domestic-plan.js'
+import { validOfficerDuelInventory } from './officer-duel-inventory.js'
 import { validOfficerMorale } from './officer-roster.js'
 import { marchAssignedTroopRows, validKnownZeroTroopOfficers, validOfficerTroopAllocations } from './city-troop-breakdown.js'
 
@@ -75,6 +76,10 @@ export function validateSavedGameState(state,mapProfile){
       if(Array.isArray(city.officers)&&city.officers.some(row=>isObject(row)&&
         Object.hasOwn(row,'morale')&&!validOfficerMorale(row.morale))){
         errors.push('invalid-officer-morale:'+id)
+      }
+      if(Array.isArray(city.officers)&&city.officers.some(row=>isObject(row)&&
+        Object.hasOwn(row,'duelWeaponInventory')&&!validOfficerDuelInventory(row.duelWeaponInventory))){
+        errors.push('invalid-officer-duel-inventory:'+id)
       }
       if(city.officers!=null&&!Array.isArray(city.officers)){
         errors.push('invalid-officers:'+id)

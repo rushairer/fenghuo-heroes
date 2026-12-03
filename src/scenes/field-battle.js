@@ -23,7 +23,7 @@ import {
   setFieldBattleSpeed,
 } from '../game/field-battle-runtime.js'
 import { mdButton } from '../game/input.js'
-import { battleOfficerInspectionRows } from '../game/battle-officer-inspection.js'
+import { battleOfficerInspectionRows, fieldDuelPreparation } from '../game/battle-officer-inspection.js'
 import { OFFICER_STATUS_FIELDS } from '../game/officer-roster.js'
 import {
   BATTLE_SQUAD_TYPES,
@@ -64,6 +64,7 @@ export class FieldBattleScene{
     this.contactPair=null
     this.contactFormation=null
     this.closeSquads=null
+    this.duelPrep=null
     this.closeActorIndex=0
     this.closeOrderIndex=0
     this.scrollX=0
@@ -307,6 +308,7 @@ export class FieldBattleScene{
     this.contactPair=null
     this.contactFormation=null
     this.closeSquads=null
+    this.duelPrep=null
     this.window='contact'
     this.app.audio.confirm()
     return true
@@ -315,14 +317,14 @@ export class FieldBattleScene{
   updateContactPreview(button){
     const pairs=this.contactPairs()
     if(!pairs.length||this.runtime.ordersClosed||this.runtime.carryoverPending){
-      this.window=null;this.contactPair=null;this.contactFormation=null;this.closeSquads=null
+      this.window=null;this.contactPair=null;this.contactFormation=null;this.closeSquads=null;this.duelPrep=null
       return
     }
     if(this.contactFormation){
       const active=pairs.some(pair=>pair.attackerName===this.contactPair?.attackerName&&
         pair.defenderName===this.contactPair?.defenderName)
       if(!active||this.contactFormation.speed!==this.runtime.speed){
-        this.contactFormation=null;this.contactPair=null;this.closeSquads=null;return
+        this.contactFormation=null;this.contactPair=null;this.closeSquads=null;this.duelPrep=null;return
       }
       if(this.closeSquads){
         this.updateCloseSquads(button)
@@ -336,6 +338,7 @@ export class FieldBattleScene{
           return
         }
         this.closeSquads=preview
+        this.duelPrep=null
         this.closeActorIndex=0;this.closeOrderIndex=0
         this.app.audio.confirm()
         return
@@ -373,8 +376,20 @@ export class FieldBattleScene{
 
   updateCloseSquads(button){
     const state=this.closeSquads
-    if(button==='B'){this.closeSquads=null;this.app.audio.cancel();return}
-    if(state.duelContact)return
+    if(state.duelContact&&this.duelPrep){
+      this.updateDuelPreparation(button)
+      return
+    }
+    if(button==='B'){this.closeSquads=null;this.duelPrep=null;this.app.audio.cancel();return}
+    if(state.duelContact){
+      if(button==='C'){
+        const review=fieldDuelPreparation(this.conflict,this.app.store,state.duelContact)
+        if(!review){this.app.audio.alert();return}
+        this.duelPrep={review,index:0,selected:null}
+        this.app.audio.confirm()
+      }
+      return
+    }
     if(button==='UP'||button==='DOWN'){
       this.closeActorIndex=(this.closeActorIndex+state.actors.length+(button==='UP'?-1:1))%state.actors.length
       this.closeOrderIndex=CLOSE_SQUAD_ORDERS.findIndex(o=>o.id===state.actors[this.closeActorIndex].order)
@@ -393,7 +408,52 @@ export class FieldBattleScene{
     }
   }
 
+  updateDuelPreparation(button){
+    if(button==='B'){this.duelPrep=null;this.app.audio.cancel();return}
+    const current=fieldDuelPreparation(this.conflict,this.app.store,this.closeSquads.duelContact)
+    const prep=this.duelPrep
+    if(!current||JSON.stringify(current)!==JSON.stringify(prep.review)){
+      this.duelPrep=null
+      this.message='一騎討武器資料已變更，請重新查看。'
+      this.app.audio.alert()
+      return
+    }
+    const options=current.attacker.weapons??[]
+    if(!options.length){if(button==='C')this.app.audio.alert();return}
+    if(button==='UP'||button==='DOWN'){
+      prep.index=(prep.index+options.length+(button==='UP'?-1:1))%options.length
+      prep.selected=null
+      this.app.audio.move()
+    }else if(button==='C'){
+      prep.selected=options[prep.index]
+      this.app.audio.confirm()
+    }
+  }
+
+  drawDuelPreparation(){
+    const r=this.app.r,{review,index,selected}=this.duelPrep
+    const options=review.attacker.weapons
+    r.panel(20,20,280,181,'#050505','#9b6514')
+    r.text('一騎討・武器選擇預覽',160,29,10,'#efd27d','center')
+    r.text(review.attacker.name+' ／ '+review.defender.name,160,44,8,COLORS.cyan,'center')
+    const enemy=review.defender.weapons
+    r.text('敵將武器：'+(enemy===null?'未知':enemy.length+' 項已記錄'),160,59,7,'#ddd0ad','center')
+    if(!options?.length){
+      r.text(options===null?'我方武器資料未知':'我方已記錄武器為空',160,99,9,'#ddd0ad','center')
+    }else{
+      const start=Math.max(0,Math.min(options.length-5,index-2))
+      options.slice(start,start+5).forEach((label,i)=>{
+        const active=start+i===index
+        r.text((active?'▶ ':'　')+label,40,75+i*13,8,active?COLORS.cyan:'#ddd0ad')
+      })
+      r.text(selected===null?'↑↓ 選擇　C 確認預覽':'已確認預覽：'+selected,160,146,7,COLORS.cyan,'center')
+    }
+    r.text('武器效果及雙方體力尚未校準',160,165,7,'#a99d82','center')
+    r.text('B 返回・不開始戰鬥或改寫存檔',160,184,6.5,'#a99d82','center')
+  }
+
   drawCloseSquads(){
+    if(this.duelPrep){this.drawDuelPreparation();return}
     const r=this.app.r,state=this.closeSquads
     r.panel(20,20,280,181,'#050505','#9b6514')
     r.text('小隊命令・工程演練',160,29,10,'#efd27d','center')
@@ -415,7 +475,7 @@ export class FieldBattleScene{
       r.text('武將接觸・一騎討預備',160,146,9,COLORS.cyan,'center')
       r.text(state.duelContact.attackerName+' ／ '+state.duelContact.defenderName,160,161,8,'#efd27d','center')
       r.text('武器資料未校準・演練暫停',160,174,7,'#a99d82','center')
-      r.text('B 返回・不結算勝負',160,188,6,'#a99d82','center')
+      r.text('C 武器預覽　B 返回・不結算勝負',160,188,6,'#a99d82','center')
       return
     }
     r.text('命令：'+CLOSE_SQUAD_ORDERS[this.closeOrderIndex].label,160,146,8,COLORS.cyan,'center')
