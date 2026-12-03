@@ -81,3 +81,15 @@ pauses while this menu is open; exact original menu timing remains
 unmeasured. The change does not calibrate the existing preview's combat
 numbers or apply any strategic outcomes. Use ?qa=duel-mode, select
 自動, and press Z (MD A) during the fight.
+
+
+## QA combat frame integrity
+
+Manual A command opening now performs the same pre-combat pause as auto:
+no movement, attack, defence update, cooldown or rage time is consumed
+on that frame. Earlier queued combat keys are discarded when A wins the
+frame; later keys remain available to the command window. The duel ends
+immediately after a lethal player strike, before a defeated enemy can
+move or retaliate. These are consistency fixes to the existing isolated
+QA simulation, not evidence of original simultaneous-hit or menu-clock
+rules. Strategic settlement remains disabled.

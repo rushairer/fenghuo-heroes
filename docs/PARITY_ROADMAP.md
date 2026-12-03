@@ -606,3 +606,9 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] HK manual pp. 34–35 documents three attack/defence heights using B/C plus direction. The existing playable isolated duel QA now records high/middle/low guard from held C and D-pad, shows the selected guard and next rehearsal enemy attack height, and reduces QA damage only for matching heights. Release C to clear defence; auto mode retains a middle-height guard. Existing QA damage constants are reused, and the opponent cycles three heights solely for repeatable rehearsal. No campaign weapon, stamina, result, save or strategic effects are enabled.
 - [ ] Verify target-edition defence timing, directional conflict handling, opponent tell/selection, hit resolution, actual strength/weight and damage. Simultaneous up/down resolving to middle, the enemy cycle, guard matching and the HUD cue are explicit QA choices, not calibrated original mechanics. Direct manual page image retrieval failed.
+
+
+### Isolated duel QA frame integrity (2026-12-03)
+
+- [x] Align manual A command opening with the auto-mode pause: preflight the manual input queue before movement, guard, cooldown, rage or hit updates. If A opens the window, discard earlier combat keys in that frame and keep later menu keys queued. End both manual and auto QA combat after a lethal player strike before enemy movement or retaliation. Regression cases cover held input, paused clocks, cancellation/resumption, terminal strikes and unchanged conflict state.
+- [ ] Original simultaneous-hit ordering and command-window clock behavior remain unmeasured; the above is a QA consistency convention only. No new source evidence, combat parameters, strategic settlement or canonical activation changes.

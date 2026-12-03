@@ -29,6 +29,8 @@ export class DuelScene{
     // simulation stays stopped while the command window is open.
     if(this.commandOpen){this.updateCommandMenu(input);return}
     if(this.autoMode&&this.updateAutoInput(input))return
+    const manualKeys=this.autoMode?null:this.readManualInput(input)
+    if(!this.autoMode&&manualKeys===null)return
     this.attackCd=Math.max(0,this.attackCd-dt)
     this.enemyCd=Math.max(0,this.enemyCd-dt)
     this.enemyRage=Math.max(0,this.enemyRage-dt)
@@ -36,12 +38,13 @@ export class DuelScene{
     if(this.hitFlash===0)this.hitSide=null
 
     if(this.autoMode)this.updateAutoPlayer(dt)
-    else this.updateManualPlayer(dt,input)
+    else this.updateManualPlayer(dt,input,manualKeys)
     if(this.commandOpen)return
 
+    // The isolated QA duel ends before a defeated opponent can act again.
+    if(this.ehp<=0){this.finish(true);return}
     this.updateEnemy(dt)
-    if(this.ehp<=0)this.finish(true)
-    else if(this.php<=0)this.finish(false)
+    if(this.php<=0)this.finish(false)
   }
 
   updateWeaponSelect(input){
@@ -111,24 +114,37 @@ export class DuelScene{
     if(b==='C')this.executeCommand()
   }
 
-  updateManualPlayer(dt,input){
-    if(input.isDown('ArrowLeft'))this.px=Math.max(DUEL_VIEWPORT.edgePadding,this.px-.06*dt)
-    if(input.isDown('ArrowRight'))this.px=Math.min(this.ex-22,this.px+.06*dt)
-    this.guard=input.isDown('c')||input.isDown('C')
-    this.guardStance=this.guard?duelDirectionalStance(input.isDown('ArrowUp'),input.isDown('ArrowDown')):null
+  readManualInput(input){
+    const keys=[]
     let key=input.consume()
     while(key){
       const b=mdButton(key)
       if(b==='HD')this.app.toggleHd()
-      if(b==='A'){
-        this.openCommandMenu();break
-      }
+      else if(b==='A'){
+        // Like auto mode, opening a command window consumes no combat time.
+        // Earlier queued combat keys in this frame are discarded; later
+        // keys stay queued for the menu. This is a QA input convention.
+        this.openCommandMenu()
+        return null
+      }else keys.push(b)
+      key=input.consume()
+    }
+    return keys
+  }
+
+  updateManualPlayer(dt,input,keys=this.readManualInput(input)){
+    if(keys===null)return
+    if(input.isDown('ArrowLeft'))this.px=Math.max(DUEL_VIEWPORT.edgePadding,this.px-.06*dt)
+    if(input.isDown('ArrowRight'))this.px=Math.min(this.ex-22,this.px+.06*dt)
+    this.guard=input.isDown('c')||input.isDown('C')
+    this.guardStance=this.guard?duelDirectionalStance(input.isDown('ArrowUp'),input.isDown('ArrowDown')):null
+    for(const b of keys){
+      if(this.ehp<=0)break
       if(b==='B'&&this.attackCd<=0){
         const stance=duelDirectionalStance(input.isDown('ArrowUp'),input.isDown('ArrowDown'))
         this.attack(stance)
       }
       if((b==='UP'||b==='DOWN')&&(input.isDown('x')||input.isDown('X'))&&this.attackCd<=0)this.attack(b==='UP'?'high':'low')
-      key=input.consume()
     }
   }
 

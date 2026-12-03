@@ -177,3 +177,67 @@ test('QA manual guard height affects only matching attack and releases without C
   guard('c','ArrowDown');hit();assert.equal(scene.php,76)
   assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
 })
+
+
+test('manual command opening freezes the entire QA combat frame and preserves later menu keys',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  const conflict={kind:'siege',qaFixture:true}
+  const scene=new DuelScene({store:{pendingConflict:conflict},audio:{move(){},confirm(){},cancel(){},alert(){}}})
+  scene.weaponSelect=false;scene.modeSelect=false
+  scene.ex=scene.px+35
+  scene.enemyCd=40;scene.enemyRage=300;scene.hitFlash=100;scene.hitSide='enemy'
+  const snapshot=()=>[scene.px,scene.ex,scene.php,scene.ehp,scene.attackCd,scene.enemyCd,scene.enemyRage,scene.hitFlash,scene.hitSide,scene.guard,scene.guardStance,scene.enemyAttackIndex]
+  const before=snapshot()
+  const queue=['x','z','ArrowDown','x']
+  const tick=()=>scene.update(100,{consume:()=>queue.shift()??null,isDown:k=>['ArrowRight','c','ArrowUp'].includes(k)})
+  tick()
+  assert.equal(scene.commandOpen,true)
+  assert.deepEqual(snapshot(),before)
+  assert.deepEqual(queue,['ArrowDown','x'])
+  tick()
+  assert.equal(scene.commandIndex,1)
+  assert.deepEqual(snapshot(),before)
+  tick()
+  assert.equal(scene.commandOpen,false)
+  assert.deepEqual(snapshot(),before)
+  tick()
+  assert.ok(scene.px>before[0])
+  assert.equal(scene.enemyRage,200)
+  assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
+})
+
+test('a lethal manual QA strike ends combat before enemy movement or retaliation',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  const conflict={kind:'siege',qaFixture:true}
+  const signals=[]
+  const scene=new DuelScene({store:{pendingConflict:conflict},go:target=>signals.push(target),audio:{confirm(){},alert(){signals.push('enemy-hit')}}})
+  scene.weaponSelect=false;scene.modeSelect=false
+  scene.ex=scene.px+35;scene.ehp=11;scene.php=8
+  const enemyX=scene.ex
+  const queue=['x']
+  scene.update(16,{consume:()=>queue.shift()??null,isDown:()=>false})
+  assert.equal(scene.result,'勝')
+  assert.equal(scene.ehp,0)
+  assert.equal(scene.php,8)
+  assert.equal(scene.ex,enemyX)
+  assert.equal(scene.enemyAttackIndex,0)
+  assert.equal(scene.hitSide,'enemy')
+  assert.deepEqual(signals,[])
+  scene.update(951,{consume:()=>null,isDown:()=>false})
+  assert.deepEqual(signals,['siege'])
+  assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
+})
+
+test('a lethal automatic QA strike also prevents the defeated enemy from retaliating',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  const conflict={kind:'siege',qaFixture:true}
+  const scene=new DuelScene({store:{pendingConflict:conflict},audio:{alert(){throw Error('unexpected retaliation')}}})
+  scene.weaponSelect=false;scene.modeSelect=false;scene.autoMode=true
+  scene.ex=scene.px+35;scene.ehp=14;scene.php=8;scene.autoElapsed=1240
+  scene.update(16,{consume:()=>null,isDown:()=>false})
+  assert.equal(scene.result,'勝')
+  assert.equal(scene.ehp,0)
+  assert.equal(scene.php,8)
+  assert.equal(scene.enemyAttackIndex,0)
+  assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
+})
