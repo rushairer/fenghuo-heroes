@@ -4,7 +4,7 @@ import { BATTLE_SQUAD_TYPES, normalizeFormationPlan } from './battle-formation.j
 // One actor represents each planned squad; its actual soldier count is unknown.
 export const CLOSE_SQUAD_ORDERS=Object.freeze([
   {id:'hold',label:'待機'}, {id:'left',label:'←'}, {id:'right',label:'→'},
-  {id:'up',label:'↑'}, {id:'down',label:'↓'}, {id:'approach',label:'向敵將'},
+  {id:'up',label:'↑'}, {id:'down',label:'↓'}, {id:'target',label:'指定敵隊'}, {id:'approach',label:'向敵將'},
 ].map(Object.freeze))
 const limits={x:20,y:12}
 const enemy={x:17,y:6}
@@ -41,10 +41,20 @@ export function initialCloseSquadPreview(conflict,plan,pair,defenderPlan=null){
     enemySquads,squadContacts:[],ticks:0,duelContact:null,enemyOrder:'hold'}
 }
 
-export function orderCloseSquadPreview(state,actorId,order){
+export function closeSquadTargets(state){
+  if(!state?.enemy)return []
+  return [{...state.enemy,id:'enemy-officer',label:state.enemy.officerName,type:'officer'},...(state.enemySquads??[])]
+}
+
+export function orderCloseSquadPreview(state,actorId,order,targetId=null){
   if(!state||state.duelContact||!CLOSE_SQUAD_ORDERS.some(row=>row.id===order)||
     !state.actors.some(actor=>actor.id===actorId))return state
-  return {...state,actors:state.actors.map(actor=>actor.id===actorId?{...actor,order}:actor)}
+  if(order==='target'&&!closeSquadTargets(state).some(target=>target.id===targetId))return state
+  return {...state,actors:state.actors.map(actor=>{
+    if(actor.id!==actorId)return actor
+    const {targetId:previousTarget,...rest}=actor
+    return order==='target'?{...rest,order,targetId}:{...rest,order}
+  })}
 }
 
 // Optional deterministic opponent behavior for rehearsal only. It is not
@@ -87,9 +97,10 @@ export function advanceCloseSquadPreview(state){
     if(actor.order==='right')x++
     if(actor.order==='up')y--
     if(actor.order==='down')y++
-    if(actor.order==='approach'){
-      const next=approach(actor,state.enemy)
-      x=next.x;y=next.y
+    if(actor.order==='approach'||actor.order==='target'){
+      const target=actor.order==='approach'?state.enemy:closeSquadTargets(state).find(row=>row.id===actor.targetId)
+      // Missing explicit target stays still, never silently attacks the commander.
+      if(target){const next=approach(actor,target);x=next.x;y=next.y}
     }
     return {...actor,x:clamp(x,limits.x),y:clamp(y,limits.y)}
   })

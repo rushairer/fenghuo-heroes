@@ -34,3 +34,8 @@ Japanese manual p.35 (https://segaretro.org/images/8/8a/Sangokushiretsuden_md_jp
 
 - [x] Normal-speed confirmed close formation: A optionally opens a local defender composition editor for the selected named opponent, with the existing three types and 15-squad cap. C confirms an explicitly hypothetical roster; B discards it. Ordinary C still opens rehearsal with unknown defender composition, not zero defenders. Mirror provisional staging slots for explicit squads; enemy hold/approach applies to them and the commander using the same pre-step snapshot. Report named actor-ID contacts on overlap or exchanged cells; ordinary contact does not trigger a duel, freeze movement, apply damage or change troop totals. No actual defender allocation, save, clock, strategic result, original evidence or canonical activation changes.
 - [ ] Original defender allocations, actual formations, squad targeting, collision behavior, attacks, morale, casualties and AI remain uncalibrated. The A editor, staging grid and shared approach behavior are engineering rehearsal controls, not original rules.
+
+
+### Explicit target pursuit
+
+The additional 指定敵隊 rehearsal command opens a target picker (UP/DOWN, C confirm, B cancel). Targets consist only of the named enemy commander and explicitly configured squads. Movement uses the chosen target's previous-step position, and changing orders clears the old target. An unavailable target holds rather than silently redirecting. This is not a verified original attack command or a damage formula; no strategic state changes.

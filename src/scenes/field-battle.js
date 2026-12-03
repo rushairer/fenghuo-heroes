@@ -38,7 +38,7 @@ import {
 } from '../game/field-battle-move.js'
 
 import { tacticalPreviewContacts, tacticalPreviewContactPairs, normalizeTacticalPreview } from '../game/field-tactical-preview.js'
-import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder } from '../game/close-squad-preview.js'
+import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeSquadTargets } from '../game/close-squad-preview.js'
 import { DUEL_MODES } from '../game/duel-parity.js'
 import { initialDuelPreparationPreview, transitionDuelPreparationPreview, duelPreparationBlockers } from '../game/duel-preparation-preview.js'
 import { CLOSE_FORMATION_COUNT, initialCloseFormationPreview, transitionCloseFormationPreview } from '../game/close-battle-formation.js'
@@ -385,6 +385,7 @@ export class FieldBattleScene{
       return
     }
     this.closeSquads=preview
+    this.closeTargetDraft=null
     this.closeDefenseDraft=null
     this.duelPrep=null
     this.closeActorIndex=0;this.closeOrderIndex=0
@@ -429,7 +430,8 @@ export class FieldBattleScene{
       this.updateDuelPreparation(button)
       return
     }
-    if(button==='B'){this.closeSquads=null;this.closeDefenseDraft=null;this.duelPrep=null;this.app.audio.cancel();return}
+    if(this.closeTargetDraft&&!state.duelContact){this.updateCloseTargetDraft(button);return}
+    if(button==='B'){this.closeSquads=null;this.closeTargetDraft=null;this.closeDefenseDraft=null;this.duelPrep=null;this.app.audio.cancel();return}
     if(state.duelContact){
       if(button==='C'){
         const review=fieldDuelPreparation(this.conflict,this.app.store,state.duelContact)
@@ -453,12 +455,49 @@ export class FieldBattleScene{
       this.app.audio.move();return
     }
     if(button==='C'){
-      this.closeSquads=orderCloseSquadPreview(state,state.actors[this.closeActorIndex].id,CLOSE_SQUAD_ORDERS[this.closeOrderIndex].id)
+      const actor=state.actors[this.closeActorIndex],order=CLOSE_SQUAD_ORDERS[this.closeOrderIndex].id
+      if(order==='target'){
+        const targets=closeSquadTargets(state)
+        this.closeTargetDraft={actorId:actor.id,index:Math.max(0,targets.findIndex(row=>row.id===actor.targetId))}
+        this.app.audio.confirm();return
+      }
+      this.closeSquads=orderCloseSquadPreview(state,actor.id,order)
       this.app.audio.confirm()
     }else if(button==='START'){
       this.closeSquads=advanceCloseSquadPreview(state)
       this.app.audio.confirm()
     }
+  }
+
+  updateCloseTargetDraft(button){
+    const draft=this.closeTargetDraft,state=this.closeSquads,targets=closeSquadTargets(state)
+    if(button==='B'){this.closeTargetDraft=null;this.app.audio.cancel();return}
+    if(!targets.length||!state.actors.some(row=>row.id===draft.actorId)){
+      this.closeTargetDraft=null;this.app.audio.alert();return
+    }
+    if(button==='UP'||button==='DOWN'){
+      draft.index=(draft.index+targets.length+(button==='UP'?-1:1))%targets.length
+      this.app.audio.move();return
+    }
+    if(button==='C'){
+      const next=orderCloseSquadPreview(state,draft.actorId,'target',targets[draft.index]?.id)
+      if(next===state){this.closeTargetDraft=null;this.app.audio.alert();return}
+      this.closeSquads=next;this.closeTargetDraft=null;this.app.audio.confirm()
+    }
+  }
+
+  drawCloseTargetDraft(){
+    const r=this.app.r,draft=this.closeTargetDraft,state=this.closeSquads,targets=closeSquadTargets(state)
+    r.panel(20,20,280,181,'#050505','#9b6514')
+    r.text('指定敵隊・工程演練',160,29,10,'#efd27d','center')
+    r.text((state.actors.find(row=>row.id===draft.actorId)?.label??'—')+' → 選擇目標',160,45,8,COLORS.cyan,'center')
+    const start=Math.max(0,Math.min(targets.length-7,draft.index-3))
+    targets.slice(start,start+7).forEach((row,i)=>{
+      const active=start+i===draft.index
+      r.text((active?'▶ ':'　')+row.label+(row.type==='officer'?'（敵將）':'')+'　'+row.x+','+row.y,40,61+i*15,8,active?COLORS.cyan:'#ddd0ad')
+    })
+    r.text('↑↓ 選擇　C 確認　B 取消',160,177,7,'#a99d82','center')
+    r.text('僅接近所選目標・不計傷亡',160,190,6,'#a99d82','center')
   }
 
   updateDuelPreparation(button){
@@ -524,6 +563,7 @@ export class FieldBattleScene{
 
   drawCloseSquads(){
     if(this.duelPrep){this.drawDuelPreparation();return}
+    if(this.closeTargetDraft&&!this.closeSquads.duelContact){this.drawCloseTargetDraft();return}
     const r=this.app.r,state=this.closeSquads
     r.panel(20,20,280,181,'#050505','#9b6514')
     r.text('小隊命令・工程演練',160,29,10,'#efd27d','center')
@@ -554,7 +594,9 @@ export class FieldBattleScene{
     }
     r.text('命令：'+CLOSE_SQUAD_ORDERS[this.closeOrderIndex].label+'　敵將：'+
       (state.enemyOrder==='approach'?'接近':'待機'),160,146,8,COLORS.cyan,'center')
-    r.text('↑↓ 選隊　←→ 選令　C 下令',160,161,7,'#a99d82','center')
+    const selectedActor=state.actors[this.closeActorIndex]
+    const target=closeSquadTargets(state).find(row=>row.id===selectedActor.targetId)
+    r.text(target?'目標：'+target.label+'　C 改令':'↑↓ 選隊　←→ 選令　C 下令',160,161,7,'#a99d82','center')
     r.text('A 敵方行動　START 一步　B 返回',160,174,7,'#a99d82','center')
     r.text('敵隊 '+(state.enemySquads===null?'未知':state.enemySquads.length+' 自訂')+
       '　小隊接觸 '+state.squadContacts.length+'・不計傷亡',160,188,6,'#a99d82','center')

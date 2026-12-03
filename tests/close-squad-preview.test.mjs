@@ -120,3 +120,38 @@ test('ordinary squads exchanging cells report contact without freezing commander
   assert.equal(next.enemySquads.length,1)
   assert.equal(advanceCloseSquadPreview(next).ticks,next.ticks+1)
 })
+
+test('explicit target follows the selected enemy squad rather than the commander',()=>{
+  const initial=initialCloseSquadPreview(conflict,plan,pair,{officerName:'C',infantry:1,cavalry:1,archers:0})
+  const state=orderCloseSquadPreview(initial,'infantry-1','target','enemy-cavalry-1')
+  assert.equal(state.actors[1].targetId,'enemy-cavalry-1')
+  assert.equal(initial.actors[1].targetId,undefined)
+  let next=state
+  for(let i=0;i<30;i++)next=advanceCloseSquadPreview(next)
+  assert.deepEqual([next.actors[1].x,next.actors[1].y],[16,4])
+  assert.deepEqual(next.squadContacts,[{attackerId:'infantry-1',defenderId:'enemy-cavalry-1'}])
+  assert.equal(next.duelContact,null)
+  assert.deepEqual(next.actors[0],initial.actors[0])
+  assert.deepEqual(orderCloseSquadPreview(next,'infantry-1','hold').actors[1].targetId,undefined)
+})
+
+test('unknown defender composition and invalid target IDs never invent an enemy',()=>{
+  const state=initialCloseSquadPreview(conflict,plan,pair)
+  assert.equal(orderCloseSquadPreview(state,'infantry-1','target','enemy-infantry-1'),state)
+  const commanded=orderCloseSquadPreview(state,'infantry-1','target','enemy-officer')
+  const stale={...commanded,actors:commanded.actors.map(a=>a.id==='infantry-1'?{...a,targetId:'missing'}:a)}
+  assert.deepEqual(advanceCloseSquadPreview(stale).actors,stale.actors)
+  assert.equal(advanceCloseSquadPreview(commanded).actors[1].x,5)
+})
+
+test('explicit pursuit uses pre-step enemy squad position and detects exchanged cells',()=>{
+  let state=initialCloseSquadPreview(conflict,plan,pair,{officerName:'C',infantry:1,cavalry:0,archers:0})
+  state={...state,actors:state.actors.map(a=>a.id==='infantry-1'?{...a,x:9,y:2}:a),
+    enemySquads:[{...state.enemySquads[0],x:10,y:2}]}
+  state=setCloseEnemyOrder(orderCloseSquadPreview(state,'infantry-1','target','enemy-infantry-1'),'approach')
+  const next=advanceCloseSquadPreview(state)
+  assert.equal(next.actors[1].x,10)
+  assert.equal(next.enemySquads[0].x,9)
+  assert.deepEqual(next.squadContacts,[{attackerId:'infantry-1',defenderId:'enemy-infantry-1'}])
+  assert.equal(next.duelContact,null)
+})

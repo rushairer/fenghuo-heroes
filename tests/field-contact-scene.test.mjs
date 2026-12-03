@@ -204,3 +204,25 @@ test('explicit opposing squad rehearsal is optional, bounded and never writes th
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
+
+test('explicit target picker cancels and commits without advancing the rehearsal or campaign',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  scene.runtime=conflict.runtime
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('c');press('z');press('ArrowRight');press('c')
+  press('ArrowDown')
+  press('ArrowLeft');press('ArrowLeft');press('c')
+  assert.equal(scene.closeTargetDraft.actorId,'infantry-1')
+  press('ArrowDown');press('x')
+  assert.equal(scene.closeTargetDraft,null)
+  assert.equal(scene.closeSquads.actors[1].order,'hold')
+  press('c');press('ArrowDown');press('c')
+  assert.equal(scene.closeSquads.actors[1].targetId,'enemy-infantry-1')
+  assert.equal(scene.closeSquads.ticks,0)
+  press('Enter')
+  assert.equal(scene.closeSquads.actors[1].x,5)
+  assert.equal(scene.closeSquads.actors[0].x,2)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
