@@ -10,7 +10,8 @@ const limits={x:20,y:12}
 const enemy={x:17,y:6}
 const clamp=(value,max)=>Math.max(0,Math.min(max,value))
 
-export function initialCloseSquadPreview(conflict,plan,pair){
+// Explicit rehearsal counts only; absence is unknown, not zero defenders.
+export function initialCloseSquadPreview(conflict,plan,pair,defenderPlan=null){
   if(!pair||!Array.isArray(conflict?.defenderOfficers)||
     !conflict.defenderOfficers.includes(pair.defenderName))return null
   const row=normalizeFormationPlan(conflict,plan)?.rows.find(r=>r.officerName===pair.attackerName)
@@ -23,7 +24,21 @@ export function initialCloseSquadPreview(conflict,plan,pair){
         x:4+Math.floor(index/5),y:2+2*(index%5),order:'hold'})
     }
   }
-  return {status:'engineering-preview',actors,enemy:{...enemy,officerName:pair.defenderName},ticks:0,duelContact:null,enemyOrder:'hold'}
+  let enemySquads=null
+  if(defenderPlan!==null){
+    const defense=normalizeFormationPlan({attackerOfficers:[pair.defenderName]},{rows:[defenderPlan]})?.rows[0]
+    if(!defense)return null
+    enemySquads=[]
+    for(const type of BATTLE_SQUAD_TYPES){
+      for(let i=0;i<defense[type.id];i++){
+        const index=enemySquads.length
+        enemySquads.push({id:'enemy-'+type.id+'-'+(i+1),label:type.label+' '+(i+1),type:type.id,
+          x:16-Math.floor(index/5),y:2+2*(index%5)})
+      }
+    }
+  }
+  return {status:'engineering-preview',actors,enemy:{...enemy,officerName:pair.defenderName},
+    enemySquads,squadContacts:[],ticks:0,duelContact:null,enemyOrder:'hold'}
 }
 
 export function orderCloseSquadPreview(state,actorId,order){
@@ -33,7 +48,7 @@ export function orderCloseSquadPreview(state,actorId,order){
 }
 
 // Optional deterministic opponent behavior for rehearsal only. It is not
-// a claim about original enemy AI and never invents defending squad counts.
+// a claim about original enemy AI; only explicitly configured squads move.
 export function setCloseEnemyOrder(state,order){
   if(!state||state.duelContact||!['hold','approach'].includes(order)||
     (state.enemyOrder??'hold')===order)return state
@@ -46,6 +61,23 @@ function approach(position,target){
     {x,y:y+Math.sign(target.y-y)}
 }
 const sameCell=(a,b)=>a.x===b.x&&a.y===b.y
+const touches=(a,b,priorA,priorB)=>sameCell(a,b)||
+  (sameCell(a,priorB)&&sameCell(b,priorA))
+
+function squadContacts(before,actors,enemy,enemySquads){
+  const previousEnemies=[{...before.enemy,id:'enemy-officer',type:'officer'},...(before.enemySquads??[])]
+  const enemies=[{...enemy,id:'enemy-officer',type:'officer'},...(enemySquads??[])]
+  const contacts=[]
+  for(let i=0;i<actors.length;i++){
+    for(let j=0;j<enemies.length;j++){
+      const a=actors[i],b=enemies[j]
+      if(a.type==='officer'&&b.type==='officer')continue
+      if(touches(a,b,before.actors[i],previousEnemies[j]))
+        contacts.push({attackerId:a.id,defenderId:b.id})
+    }
+  }
+  return contacts
+}
 
 export function advanceCloseSquadPreview(state){
   if(!state||state.duelContact)return state
@@ -71,5 +103,8 @@ export function advanceCloseSquadPreview(state){
   const exchanged=commander&&priorCommander&&sameCell(commander,state.enemy)&&sameCell(enemy,priorCommander)
   const duelContact=commander&&(sameCell(commander,enemy)||exchanged)
     ?{attackerName:commander.label,defenderName:enemy.officerName}:null
-  return {...state,ticks:state.ticks+1,actors,enemy,duelContact}
+  const enemySquads=state.enemySquads?.map(squad=>state.enemyOrder==='approach'&&priorCommander
+    ?{...squad,...approach(squad,priorCommander)}:squad)??null
+  return {...state,ticks:state.ticks+1,actors,enemy,enemySquads,duelContact,
+    squadContacts:squadContacts(state,actors,enemy,enemySquads)}
 }

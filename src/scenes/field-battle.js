@@ -310,6 +310,7 @@ export class FieldBattleScene{
     this.contactPair=null
     this.contactFormation=null
     this.closeSquads=null
+    this.closeDefenseDraft=null
     this.duelPrep=null
     this.window='contact'
     this.app.audio.confirm()
@@ -319,31 +320,31 @@ export class FieldBattleScene{
   updateContactPreview(button){
     const pairs=this.contactPairs()
     if(!pairs.length||this.runtime.ordersClosed||this.runtime.carryoverPending){
-      this.window=null;this.contactPair=null;this.contactFormation=null;this.closeSquads=null;this.duelPrep=null
+      this.window=null;this.contactPair=null;this.contactFormation=null;this.closeSquads=null;this.closeDefenseDraft=null;this.duelPrep=null
       return
     }
     if(this.contactFormation){
       const active=pairs.some(pair=>pair.attackerName===this.contactPair?.attackerName&&
         pair.defenderName===this.contactPair?.defenderName)
       if(!active||this.contactFormation.speed!==this.runtime.speed){
-        this.contactFormation=null;this.contactPair=null;this.closeSquads=null;this.duelPrep=null;return
+        this.contactFormation=null;this.contactPair=null;this.closeSquads=null;this.closeDefenseDraft=null;this.duelPrep=null;return
       }
       if(this.closeSquads){
         this.updateCloseSquads(button)
         return
       }
-      if(button==='C'&&this.contactFormation.phase==='confirmed'){
-        const preview=initialCloseSquadPreview(this.conflict,this.runtime.formationPlan,this.contactPair)
-        if(!preview){
-          this.message='缺少已確認的小隊編成資料，不能建立小隊命令預覽。'
-          this.app.audio.alert()
+      if(this.closeDefenseDraft){
+        this.updateCloseDefenseDraft(button)
+        return
+      }
+      if(this.contactFormation.phase==='confirmed'){
+        if(button==='A'){
+          this.closeDefenseDraft={index:0,row:{officerName:this.contactPair.defenderName,
+            infantry:0,cavalry:0,archers:0}}
+          this.app.audio.confirm()
           return
         }
-        this.closeSquads=preview
-        this.duelPrep=null
-        this.closeActorIndex=0;this.closeOrderIndex=0
-        this.app.audio.confirm()
-        return
+        if(button==='C'){this.beginCloseSquadRehearsal();return}
       }
       if(button==='B'){
         if(this.contactFormation.phase==='confirmed'){
@@ -376,13 +377,59 @@ export class FieldBattleScene{
     }
   }
 
+  beginCloseSquadRehearsal(defenderPlan=null){
+    const preview=initialCloseSquadPreview(this.conflict,this.runtime.formationPlan,this.contactPair,defenderPlan)
+    if(!preview){
+      this.message='缺少已確認的小隊編成資料，不能建立小隊命令預覽。'
+      this.app.audio.alert()
+      return
+    }
+    this.closeSquads=preview
+    this.closeDefenseDraft=null
+    this.duelPrep=null
+    this.closeActorIndex=0;this.closeOrderIndex=0
+    this.app.audio.confirm()
+  }
+
+  updateCloseDefenseDraft(button){
+    const draft=this.closeDefenseDraft
+    if(button==='B'){this.closeDefenseDraft=null;this.app.audio.cancel();return}
+    if(button==='C'){this.beginCloseSquadRehearsal(draft.row);return}
+    if(button==='UP'||button==='DOWN'){
+      draft.index=(draft.index+BATTLE_SQUAD_TYPES.length+(button==='UP'?-1:1))%BATTLE_SQUAD_TYPES.length
+      this.app.audio.move();return
+    }
+    if(button==='LEFT'||button==='RIGHT'){
+      const id=BATTLE_SQUAD_TYPES[draft.index].id
+      const count=draft.row[id]+(button==='LEFT'?-1:1)
+      const total=formationRowSquads(draft.row)+(button==='LEFT'?-1:1)
+      if(count<0||total>MAX_SQUADS_PER_UNIT){this.app.audio.alert();return}
+      draft.row[id]=count
+      this.app.audio.move()
+    }
+  }
+
+  drawCloseDefenseDraft(){
+    const r=this.app.r,draft=this.closeDefenseDraft
+    r.panel(20,26,280,166,'#050505','#9b6514')
+    r.text('敵方小隊・自訂演練',160,36,10,'#efd27d','center')
+    r.text(draft.row.officerName+'　原版編成未知',160,54,8,COLORS.cyan,'center')
+    BATTLE_SQUAD_TYPES.forEach((type,i)=>{
+      r.text((i===draft.index?'▶ ':'　')+type.label+'　'+draft.row[type.id],90,75+i*18,8,
+        i===draft.index?COLORS.cyan:'#ddd0ad')
+    })
+    r.text('合計 '+formationRowSquads(draft.row)+'/'+MAX_SQUADS_PER_UNIT,160,133,8,'#ddd0ad','center')
+    r.text('↑↓ 選兵種　←→ 數量　C 確認演練',160,155,7,'#a99d82','center')
+    r.text('B 取消・不改寫存檔或實際兵力',160,177,6.5,'#a99d82','center')
+  }
+
   updateCloseSquads(button){
     const state=this.closeSquads
     if(state.duelContact&&this.duelPrep){
       this.updateDuelPreparation(button)
       return
     }
-    if(button==='B'){this.closeSquads=null;this.duelPrep=null;this.app.audio.cancel();return}
+    if(button==='B'){this.closeSquads=null;this.closeDefenseDraft=null;this.duelPrep=null;this.app.audio.cancel();return}
     if(state.duelContact){
       if(button==='C'){
         const review=fieldDuelPreparation(this.conflict,this.app.store,state.duelContact)
@@ -487,6 +534,10 @@ export class FieldBattleScene{
       const selected=actor===state.actors[this.closeActorIndex]
       r.fillRect(x-2,y-2,5,5,selected?COLORS.cyan:'#ddd0ad')
     }
+    for(const squad of state.enemySquads??[]){
+      const x=35+squad.x*5.4,y=62+squad.y*5.5
+      r.strokeRect(x-2,y-2,5,5,'#b75f52',1)
+    }
     r.fillRect(35+state.enemy.x*5.4-2,62+state.enemy.y*5.5-2,5,5,'#b75f52')
     const start=Math.max(0,Math.min(state.actors.length-5,this.closeActorIndex-2))
     state.actors.slice(start,start+5).forEach((actor,i)=>{
@@ -504,12 +555,14 @@ export class FieldBattleScene{
     r.text('命令：'+CLOSE_SQUAD_ORDERS[this.closeOrderIndex].label+'　敵將：'+
       (state.enemyOrder==='approach'?'接近':'待機'),160,146,8,COLORS.cyan,'center')
     r.text('↑↓ 選隊　←→ 選令　C 下令',160,161,7,'#a99d82','center')
-    r.text('A 切換敵將　START 一步　B 返回',160,174,7,'#a99d82','center')
-    r.text('非原版座標／陣形・不計傷亡或退卻',160,188,6,'#a99d82','center')
+    r.text('A 敵方行動　START 一步　B 返回',160,174,7,'#a99d82','center')
+    r.text('敵隊 '+(state.enemySquads===null?'未知':state.enemySquads.length+' 自訂')+
+      '　小隊接觸 '+state.squadContacts.length+'・不計傷亡',160,188,6,'#a99d82','center')
   }
 
   drawContactPreview(){
     if(this.closeSquads){this.drawCloseSquads();return}
+    if(this.closeDefenseDraft){this.drawCloseDefenseDraft();return}
     const r=this.app.r
     r.panel(20,26,280,166,'#050505','#9b6514')
     r.text('部隊接戰・工程預覽',160,36,10,'#efd27d','center')
@@ -534,7 +587,7 @@ export class FieldBattleScene{
         r.text('←→ 選擇　C 決定　B 返回',160,157,7,'#a99d82','center')
       }else{
         r.text(p.phase==='blocked'?'快速：不提供陣形選擇':'本次預覽陣形 '+p.selected,160,99,9,'#efd27d','center')
-        r.text(p.phase==='confirmed'?'C 小隊命令　B 返回陣形':'B 返回接觸名冊',160,157,7,'#a99d82','center')
+        r.text(p.phase==='confirmed'?'C 小隊命令　A 自訂敵隊　B 返回':'B 返回接觸名冊',160,157,7,'#a99d82','center')
       }
     }
     r.text('暫定接觸／編號・不結算戰果或改寫存檔',160,177,6,'#a99d82','center')

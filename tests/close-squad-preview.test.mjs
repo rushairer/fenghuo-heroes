@@ -86,3 +86,37 @@ test('moving enemy can reach a waiting commander but ordinary squad overlap is n
   assert.deepEqual(state.duelContact,{attackerName:'B',defenderName:'C'})
   assert.equal(state.ticks,15)
 })
+
+test('explicit defender plan keeps unknown distinct from empty and validates identity and cap',()=>{
+  assert.equal(initialCloseSquadPreview(conflict,plan,pair).enemySquads,null)
+  const row={officerName:'C',infantry:0,cavalry:0,archers:0}
+  assert.deepEqual(initialCloseSquadPreview(conflict,plan,pair,row).enemySquads,[])
+  const state=initialCloseSquadPreview(conflict,plan,pair,{...row,infantry:10,cavalry:3,archers:2})
+  assert.equal(state.enemySquads.length,15)
+  assert.equal(new Set(state.enemySquads.map(a=>a.id)).size,15)
+  assert.equal(new Set(state.enemySquads.map(a=>a.x+','+a.y)).size,15)
+  assert.equal(initialCloseSquadPreview(conflict,plan,pair,{...row,infantry:15,cavalry:1}),null)
+  assert.equal(initialCloseSquadPreview(conflict,plan,pair,{...row,officerName:'B'}),null)
+  assert.equal(initialCloseSquadPreview(conflict,plan,pair,{...row,archers:-1}),null)
+})
+
+test('explicit defending squads hold or advance from the shared previous snapshot',()=>{
+  const initial=initialCloseSquadPreview(conflict,plan,pair,{officerName:'C',infantry:1,cavalry:1,archers:0})
+  assert.deepEqual(advanceCloseSquadPreview(initial).enemySquads,initial.enemySquads)
+  const next=advanceCloseSquadPreview(setCloseEnemyOrder(initial,'approach'))
+  assert.equal(next.enemySquads[0].x,initial.enemySquads[0].x-1)
+  assert.equal(initial.enemySquads[0].x,16)
+  assert.deepEqual(next.actors,initial.actors)
+})
+
+test('ordinary squads exchanging cells report contact without freezing commanders or applying damage',()=>{
+  let state=initialCloseSquadPreview(conflict,plan,pair,{officerName:'C',infantry:1,cavalry:0,archers:0})
+  state={...state,actors:state.actors.map((a,i)=>i===1?{...a,x:9,y:2,order:'right'}:a),
+    enemySquads:[{...state.enemySquads[0],x:10,y:2}]}
+  const next=advanceCloseSquadPreview(setCloseEnemyOrder(state,'approach'))
+  assert.deepEqual(next.squadContacts,[{attackerId:'infantry-1',defenderId:'enemy-infantry-1'}])
+  assert.equal(next.duelContact,null)
+  assert.equal(next.actors.length,state.actors.length)
+  assert.equal(next.enemySquads.length,1)
+  assert.equal(advanceCloseSquadPreview(next).ticks,next.ticks+1)
+})
