@@ -38,6 +38,7 @@ import {
 } from '../game/field-battle-move.js'
 
 import { tacticalPreviewContacts, tacticalPreviewContactPairs, normalizeTacticalPreview } from '../game/field-tactical-preview.js'
+import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview } from '../game/close-squad-preview.js'
 import { CLOSE_FORMATION_COUNT, initialCloseFormationPreview, transitionCloseFormationPreview } from '../game/close-battle-formation.js'
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
@@ -62,6 +63,9 @@ export class FieldBattleScene{
     this.contactIndex=0
     this.contactPair=null
     this.contactFormation=null
+    this.closeSquads=null
+    this.closeActorIndex=0
+    this.closeOrderIndex=0
     this.scrollX=0
     this.scrollY=0
     this.message=''
@@ -302,6 +306,7 @@ export class FieldBattleScene{
     this.contactIndex=0
     this.contactPair=null
     this.contactFormation=null
+    this.closeSquads=null
     this.window='contact'
     this.app.audio.confirm()
     return true
@@ -310,14 +315,30 @@ export class FieldBattleScene{
   updateContactPreview(button){
     const pairs=this.contactPairs()
     if(!pairs.length||this.runtime.ordersClosed||this.runtime.carryoverPending){
-      this.window=null;this.contactPair=null;this.contactFormation=null
+      this.window=null;this.contactPair=null;this.contactFormation=null;this.closeSquads=null
       return
     }
     if(this.contactFormation){
       const active=pairs.some(pair=>pair.attackerName===this.contactPair?.attackerName&&
         pair.defenderName===this.contactPair?.defenderName)
       if(!active||this.contactFormation.speed!==this.runtime.speed){
-        this.contactFormation=null;this.contactPair=null;return
+        this.contactFormation=null;this.contactPair=null;this.closeSquads=null;return
+      }
+      if(this.closeSquads){
+        this.updateCloseSquads(button)
+        return
+      }
+      if(button==='C'&&this.contactFormation.phase==='confirmed'){
+        const preview=initialCloseSquadPreview(this.conflict,this.runtime.formationPlan,this.contactPair)
+        if(!preview){
+          this.message='缺少已確認的小隊編成資料，不能建立小隊命令預覽。'
+          this.app.audio.alert()
+          return
+        }
+        this.closeSquads=preview
+        this.closeActorIndex=0;this.closeOrderIndex=0
+        this.app.audio.confirm()
+        return
       }
       if(button==='B'){
         if(this.contactFormation.phase==='confirmed'){
@@ -350,7 +371,53 @@ export class FieldBattleScene{
     }
   }
 
+  updateCloseSquads(button){
+    const state=this.closeSquads
+    if(button==='B'){this.closeSquads=null;this.app.audio.cancel();return}
+    if(button==='UP'||button==='DOWN'){
+      this.closeActorIndex=(this.closeActorIndex+state.actors.length+(button==='UP'?-1:1))%state.actors.length
+      this.closeOrderIndex=CLOSE_SQUAD_ORDERS.findIndex(o=>o.id===state.actors[this.closeActorIndex].order)
+      this.app.audio.move();return
+    }
+    if(button==='LEFT'||button==='RIGHT'){
+      this.closeOrderIndex=(this.closeOrderIndex+CLOSE_SQUAD_ORDERS.length+(button==='LEFT'?-1:1))%CLOSE_SQUAD_ORDERS.length
+      this.app.audio.move();return
+    }
+    if(button==='C'){
+      this.closeSquads=orderCloseSquadPreview(state,state.actors[this.closeActorIndex].id,CLOSE_SQUAD_ORDERS[this.closeOrderIndex].id)
+      this.app.audio.confirm()
+    }else if(button==='START'){
+      this.closeSquads=advanceCloseSquadPreview(state)
+      this.app.audio.confirm()
+    }
+  }
+
+  drawCloseSquads(){
+    const r=this.app.r,state=this.closeSquads
+    r.panel(20,20,280,181,'#050505','#9b6514')
+    r.text('小隊命令・工程演練',160,29,10,'#efd27d','center')
+    r.text(this.contactPair.attackerName+' ／ '+this.contactPair.defenderName+'　步 '+state.ticks,160,44,7,COLORS.cyan,'center')
+    r.strokeRect(31,58,119,78,'#514829',1)
+    for(const actor of state.actors){
+      const x=35+actor.x*5.4,y=62+actor.y*5.5
+      const selected=actor===state.actors[this.closeActorIndex]
+      r.fillRect(x-2,y-2,5,5,selected?COLORS.cyan:'#ddd0ad')
+    }
+    r.fillRect(35+state.enemy.x*5.4-2,62+state.enemy.y*5.5-2,5,5,'#b75f52')
+    const start=Math.max(0,Math.min(state.actors.length-5,this.closeActorIndex-2))
+    state.actors.slice(start,start+5).forEach((actor,i)=>{
+      const active=start+i===this.closeActorIndex
+      const label=CLOSE_SQUAD_ORDERS.find(o=>o.id===actor.order).label
+      r.text((active?'▶ ':'　')+actor.label+' '+label,157,59+i*14,7,active?COLORS.cyan:'#ddd0ad')
+    })
+    r.text('命令：'+CLOSE_SQUAD_ORDERS[this.closeOrderIndex].label,160,146,8,COLORS.cyan,'center')
+    r.text('↑↓ 選隊　←→ 選令　C 下令',160,161,7,'#a99d82','center')
+    r.text('START 演練一步　B 返回',160,174,7,'#a99d82','center')
+    r.text('非原版座標／陣形・不計傷亡或退卻',160,188,6,'#a99d82','center')
+  }
+
   drawContactPreview(){
+    if(this.closeSquads){this.drawCloseSquads();return}
     const r=this.app.r
     r.panel(20,26,280,166,'#050505','#9b6514')
     r.text('部隊接戰・工程預覽',160,36,10,'#efd27d','center')
@@ -375,7 +442,7 @@ export class FieldBattleScene{
         r.text('←→ 選擇　C 決定　B 返回',160,157,7,'#a99d82','center')
       }else{
         r.text(p.phase==='blocked'?'快速：不提供陣形選擇':'本次預覽陣形 '+p.selected,160,99,9,'#efd27d','center')
-        r.text(p.phase==='confirmed'?'B 返回陣形':'B 返回接觸名冊',160,157,7,'#a99d82','center')
+        r.text(p.phase==='confirmed'?'C 小隊命令　B 返回陣形':'B 返回接觸名冊',160,157,7,'#a99d82','center')
       }
     }
     r.text('暫定接觸／編號・不結算戰果或改寫存檔',160,177,6,'#a99d82','center')

@@ -1,3 +1,7 @@
 # Field contact projection and close formation preview
 
 Named contact pairs are derived from validated provisional positions. START opens the pair list on an open battle day; C opens the five-slot normal-speed formation preview (fast speed blocks selection); B returns through the windows. Selection is transient and does not write saves, advance the day, change troops, apply formation, trigger a duel, or decide victory. Slot numbering and START are engineering conventions. Original contact geometry, formation order, and combat effects still require direct Chinese-edition evidence.
+
+## Independent squad command rehearsal
+
+After normal-speed formation confirmation, C opens the rehearsal when the selected attacking officer has a valid confirmed squad plan. Up/down selects an actor, left/right selects a command, C assigns it, START steps the local grid, B returns. One actor represents each planned squad plus the commander. Positions are neutral staging coordinates, not the selected original formation. The enemy commander marker is a stationary reference; no defender squad count is invented. Direction, approach and hold move only local actors; retreat timing and resolution remain blocked. No saves, resources, battle day or combat outcomes change.

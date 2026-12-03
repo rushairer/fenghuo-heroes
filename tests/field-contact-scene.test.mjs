@@ -63,3 +63,33 @@ test('no valid contact or stale selected pair cannot proceed',()=>{
   assert.equal(scene.openContactPreview(),false)
   assert.equal(conflict.runtime.day,4)
 })
+
+test('confirmed contact opens independent squad commands from the selected officer plan',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:2,cavalry:1,archers:1}]}
+  scene.runtime=conflict.runtime
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('c');press('c')
+  assert.equal(scene.closeSquads.actors.length,5)
+  assert.deepEqual(scene.closeSquads.actors.map(a=>a.type),['officer','infantry','infantry','cavalry','archers'])
+  const initial=structuredClone(scene.closeSquads.actors)
+  press('ArrowDown');press('ArrowRight');press('ArrowRight');press('c')
+  press('Enter')
+  assert.equal(scene.closeSquads.actors[1].x,initial[1].x+1)
+  assert.equal(scene.closeSquads.actors[0].x,initial[0].x)
+  assert.deepEqual(scene.closeSquads.actors[2],initial[2])
+  press('x');press('x');press('x');press('x')
+  assert.equal(scene.window,null)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
+
+test('no confirmed squad plan blocks rehearsal without advancing the campaign',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('c');press('c')
+  assert.equal(scene.closeSquads,null)
+  assert.match(scene.message,/缺少已確認/)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
