@@ -39,3 +39,8 @@ Japanese manual p.35 (https://segaretro.org/images/8/8a/Sangokushiretsuden_md_jp
 ### Explicit target pursuit
 
 The additional 指定敵隊 rehearsal command opens a target picker (UP/DOWN, C confirm, B cancel). Targets consist only of the named enemy commander and explicitly configured squads. Movement uses the chosen target's previous-step position, and changing orders clears the old target. An unavailable target holds rather than silently redirecting. This is not a verified original attack command or a damage formula; no strategic state changes.
+
+### Pre-combat duel challenge branch (2026-12-03)
+
+- [x] HK manual pp. 26–27 and Japanese manual pp. 27,35 describe a challenge before unit combat: either side may initiate; refusal leads to unit combat and acceptance leads to weapon selection for a duel. In the named contact preview, A opens an explicit two-role rehearsal of the challenge, with a reversible response. Refusal reuses normal/fast unit-combat preparation; acceptance reuses live named inventory review without generating an opponent decision or launching the duel simulator. Existing C unit-combat path and commander-contact path remain unchanged. Revalidate the current pair and speed before any step. No campaign writes, time, troop changes or combat outcomes.
+- [ ] Direct target-edition challenge timing, prompts, AI response, fast-mode sequencing, weapon values, damage, and actual results remain uncalibrated. A, response defaults and explicit simulated opponent response are engineering UI choices. The manual text is indexed but the page image could not be retrieved. No original evidence or canonical activation changes.

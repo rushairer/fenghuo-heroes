@@ -66,6 +66,7 @@ export class FieldBattleScene{
     this.contactPair=null
     this.contactFormation=null
     this.closeSquads=null
+    this.duelChallenge=null
     this.duelPrep=null
     this.closeActorIndex=0
     this.closeOrderIndex=0
@@ -311,6 +312,7 @@ export class FieldBattleScene{
     this.contactFormation=null
     this.closeSquads=null
     this.closeDefenseDraft=null
+    this.duelChallenge=null
     this.duelPrep=null
     this.window='contact'
     this.app.audio.confirm()
@@ -320,7 +322,17 @@ export class FieldBattleScene{
   updateContactPreview(button){
     const pairs=this.contactPairs()
     if(!pairs.length||this.runtime.ordersClosed||this.runtime.carryoverPending){
-      this.window=null;this.contactPair=null;this.contactFormation=null;this.closeSquads=null;this.closeDefenseDraft=null;this.duelPrep=null
+      this.window=null;this.contactPair=null;this.contactFormation=null;this.closeSquads=null;this.closeDefenseDraft=null;this.duelChallenge=null;this.duelPrep=null
+      return
+    }
+    if(this.duelChallenge){
+      const active=pairs.some(pair=>pair.attackerName===this.duelChallenge.pair.attackerName&&
+        pair.defenderName===this.duelChallenge.pair.defenderName)
+      if(!active||this.duelChallenge.speed!==this.runtime.speed){
+        this.duelChallenge=null;this.duelPrep=null;return
+      }
+      if(this.duelPrep)this.updateDuelPreparation(button,this.duelChallenge.pair)
+      else this.updateDuelChallenge(button)
       return
     }
     if(this.contactFormation){
@@ -368,6 +380,10 @@ export class FieldBattleScene{
       this.contactIndex=(this.contactIndex+pairs.length+(button==='UP'?-1:1))%pairs.length
       this.app.audio.move();return
     }
+    if(button==='A'&&['normal','fast'].includes(this.runtime.speed)){
+      this.duelChallenge={pair:{...pairs[this.contactIndex]},speed:this.runtime.speed,phase:'challenger',challenger:'attacker',accept:false}
+      this.app.audio.confirm();return
+    }
     if(button==='C'&&['normal','fast'].includes(this.runtime.speed)){
       this.contactPair=pairs[this.contactIndex]
       this.contactFormation=transitionCloseFormationPreview({
@@ -375,6 +391,59 @@ export class FieldBattleScene{
       },'C')
       this.app.audio.confirm()
     }
+  }
+
+  // Manual pp. 26–27, 35: a challenge can be accepted or refused before
+  // unit combat. Both roles are explicitly rehearsed; no AI decision is inferred.
+  updateDuelChallenge(button){
+    const draft=this.duelChallenge
+    if(button==='B'){
+      if(draft.phase==='response')this.duelChallenge={...draft,phase:'challenger',accept:false}
+      else this.duelChallenge=null
+      this.app.audio.cancel();return
+    }
+    if(['LEFT','RIGHT','UP','DOWN'].includes(button)){
+      this.duelChallenge=draft.phase==='challenger'
+        ?{...draft,challenger:draft.challenger==='attacker'?'defender':'attacker'}
+        :{...draft,accept:!draft.accept}
+      this.app.audio.move();return
+    }
+    if(button!=='C')return
+    if(draft.phase==='challenger'){
+      this.duelChallenge={...draft,phase:'response',accept:false}
+      this.app.audio.confirm();return
+    }
+    if(!draft.accept){
+      this.contactPair=draft.pair
+      this.contactFormation=transitionCloseFormationPreview({
+        ...initialCloseFormationPreview(),speed:draft.speed,
+      },'C')
+      this.duelChallenge=null
+      this.app.audio.confirm();return
+    }
+    const review=fieldDuelPreparation(this.conflict,this.app.store,draft.pair)
+    if(!review){this.app.audio.alert();return}
+    this.duelPrep=initialDuelPreparationPreview(review)
+    this.app.audio.confirm()
+  }
+
+  drawDuelChallenge(){
+    const r=this.app.r,draft=this.duelChallenge
+    r.panel(20,26,280,166,'#050505','#9b6514')
+    r.text('一騎討挑戰・工程演練',160,36,10,'#efd27d','center')
+    const a=draft.pair.attackerName,b=draft.pair.defenderName
+    r.text(a+' ／ '+b,160,57,9,COLORS.cyan,'center')
+    if(draft.phase==='challenger'){
+      r.text('選擇提出挑戰的一方',160,79,8,'#ddd0ad','center')
+      r.text((draft.challenger==='attacker'?'▶ ':'　')+'我方 '+a,85,98,8,draft.challenger==='attacker'?COLORS.cyan:'#ddd0ad')
+      r.text((draft.challenger==='defender'?'▶ ':'　')+'敵方 '+b,85,115,8,draft.challenger==='defender'?COLORS.cyan:'#ddd0ad')
+    }else{
+      r.text((draft.challenger==='attacker'?a:b)+' 提出挑戰',160,79,8,'#ddd0ad','center')
+      r.text((draft.accept?'　':'▶ ')+'拒絕・部隊戰',75,103,8,draft.accept?'#ddd0ad':COLORS.cyan)
+      r.text((draft.accept?'▶ ':'　')+'接受・一騎討',75,121,8,draft.accept?COLORS.cyan:'#ddd0ad')
+    }
+    r.text('方向鍵選擇　C 確認　B 返回',160,155,7,'#a99d82','center')
+    r.text('雙方回應由玩家演練・不啟動真實戰鬥',160,177,6,'#a99d82','center')
   }
 
   beginCloseSquadRehearsal(defenderPlan=null){
@@ -500,8 +569,8 @@ export class FieldBattleScene{
     r.text('僅接近所選目標・不計傷亡',160,190,6,'#a99d82','center')
   }
 
-  updateDuelPreparation(button){
-    const current=fieldDuelPreparation(this.conflict,this.app.store,this.closeSquads.duelContact)
+  updateDuelPreparation(button,pair=this.closeSquads?.duelContact){
+    const current=fieldDuelPreparation(this.conflict,this.app.store,pair)
     const result=transitionDuelPreparationPreview(this.duelPrep,current,button)
     this.duelPrep=result.state
     if(result.status==='stale'){
@@ -603,6 +672,11 @@ export class FieldBattleScene{
   }
 
   drawContactPreview(){
+    if(this.duelChallenge){
+      if(this.duelPrep)this.drawDuelPreparation()
+      else this.drawDuelChallenge()
+      return
+    }
     if(this.closeSquads){this.drawCloseSquads();return}
     if(this.closeDefenseDraft){this.drawCloseDefenseDraft();return}
     const r=this.app.r
@@ -617,7 +691,7 @@ export class FieldBattleScene{
         r.text((active?'▶ ':'　')+pair.attackerName+' ／ '+pair.defenderName,35,56+i*15,8,active?COLORS.cyan:'#ddd0ad')
       })
       if(!pairs.length)r.text('無接觸部隊',160,90,8,'#ddd0ad','center')
-      r.text('↑↓ 選擇接觸雙方　C 決定　B 返回',160,157,7,'#a99d82','center')
+      r.text('↑↓ 選擇　A 挑戰　C 部隊戰　B 返回',160,157,7,'#a99d82','center')
     }else{
       const p=this.contactFormation
       r.text(this.contactPair.attackerName+' ／ '+this.contactPair.defenderName,160,57,9,COLORS.cyan,'center')
