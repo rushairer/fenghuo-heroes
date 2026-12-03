@@ -51,3 +51,16 @@ export const DUEL_QA_WEAPONS=Object.freeze([
 export function duelWeaponOptions(conflict){
   return conflict?.qaFixture===true?DUEL_QA_WEAPONS:Object.freeze([])
 }
+
+// HK manual pp. 34–35: B plus direction selects attack height; C plus
+// direction selects defence height. Matching and enemy cycle below are QA
+// rules, not measured original damage or opponent decision formulas.
+export function duelDirectionalStance(up,down){
+  return up&&!down?'high':down&&!up?'low':'middle'
+}
+export function duelGuardMatches(guardStance,attackStance){
+  return ['high','middle','low'].includes(attackStance)&&guardStance===attackStance
+}
+export function duelQaEnemyStance(index){
+  return ['middle','high','low'][index%3]
+}

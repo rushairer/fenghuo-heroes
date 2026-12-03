@@ -3,7 +3,7 @@ import { drawDuelWeaponContact } from '../game/duel-contact-art.js'
 import { COLORS, SERIF } from '../game/constants.js'
 import { drawDuelSpacingCue } from '../game/duel-spacing-art.js'
 import { FACTION_BY_ID } from '../game/data.js'
-import { DUEL_COMMANDS, DUEL_MODES, DUEL_VIEWPORT, duelWeaponOptions, autoDuelIntent, cycleDuelMode, duelCameraX, duelStartingPositions } from '../game/duel-parity.js'
+import { DUEL_COMMANDS, DUEL_MODES, DUEL_VIEWPORT, duelWeaponOptions, autoDuelIntent, cycleDuelMode, duelCameraX, duelStartingPositions, duelDirectionalStance, duelGuardMatches, duelQaEnemyStance } from '../game/duel-parity.js'
 import { mdButton } from '../game/input.js'
 
 export class DuelScene{
@@ -13,7 +13,7 @@ export class DuelScene{
     if(!this.c){app.go('strategy');return}
     const start=duelStartingPositions()
     this.px=start.playerX;this.ex=start.enemyX;this.php=100;this.ehp=100
-    this.attackCd=0;this.enemyCd=0;this.guard=false
+    this.attackCd=0;this.enemyCd=0;this.guard=false;this.guardStance=null;this.enemyAttackIndex=0
     this.result=null;this.timer=0;this.commandOpen=false;this.commandIndex=0
     this.message='';this.enemyRage=0;this.hitFlash=0;this.hitSide=null
     this.weaponOptions=duelWeaponOptions(this.c)
@@ -115,6 +115,7 @@ export class DuelScene{
     if(input.isDown('ArrowLeft'))this.px=Math.max(DUEL_VIEWPORT.edgePadding,this.px-.06*dt)
     if(input.isDown('ArrowRight'))this.px=Math.min(this.ex-22,this.px+.06*dt)
     this.guard=input.isDown('c')||input.isDown('C')
+    this.guardStance=this.guard?duelDirectionalStance(input.isDown('ArrowUp'),input.isDown('ArrowDown')):null
     let key=input.consume()
     while(key){
       const b=mdButton(key)
@@ -123,7 +124,7 @@ export class DuelScene{
         this.openCommandMenu();break
       }
       if(b==='B'&&this.attackCd<=0){
-        const stance=input.isDown('ArrowUp')?'high':input.isDown('ArrowDown')?'low':'middle'
+        const stance=duelDirectionalStance(input.isDown('ArrowUp'),input.isDown('ArrowDown'))
         this.attack(stance)
       }
       if((b==='UP'||b==='DOWN')&&(input.isDown('x')||input.isDown('X'))&&this.attackCd<=0)this.attack(b==='UP'?'high':'low')
@@ -136,6 +137,7 @@ export class DuelScene{
     const distance=this.ex-this.px
     const intent=autoDuelIntent(this.autoElapsed,distance)
     this.guard=intent.guard
+    this.guardStance=this.guard?'middle':null
     if(intent.move>0)this.px=Math.min(this.ex-22,this.px+.045*dt)
     else if(intent.move<0)this.px=Math.max(DUEL_VIEWPORT.edgePadding,this.px-.04*dt)
     if(intent.attack&&this.attackCd<=0)this.attack(intent.attack,false)
@@ -148,7 +150,9 @@ export class DuelScene{
     this.ex=Math.max(this.px+22,Math.min(DUEL_VIEWPORT.worldWidth-DUEL_VIEWPORT.edgePadding,this.ex))
     if(d<43&&this.enemyCd<=0){
       this.enemyCd=this.enemyRage>0?430:720
-      const dmg=this.guard?2:this.enemyRage>0?12:8
+      const stance=duelQaEnemyStance(this.enemyAttackIndex++)
+      const blocked=this.c?.qaFixture===true?duelGuardMatches(this.guardStance,stance):this.guard
+      const dmg=blocked?2:this.enemyRage>0?12:8
       this.php=Math.max(0,this.php-dmg)
       this.hitFlash=130
       this.hitSide='player'
@@ -192,7 +196,8 @@ export class DuelScene{
     drawDuelArena(r,{x:-cameraX,y:38,width:DUEL_VIEWPORT.worldWidth,height:152})
     r.panel(6,5,308,31,'#050505','#7c5014',smallPanel)
     r.text(`${this.app.store.mapProfile?.cityById?.[this.c?.target]?.name??''} · 一騎討ち`,160,9,10,'#f1d477','center','top',SERIF,'700')
-    r.text(`我方 ${String(this.php).padStart(3)}      敵方 ${String(this.ehp).padStart(3)}`,160,24,6.5,'#e8dec4','center')
+    const heights={high:'上',middle:'中',low:'下'}
+    r.text(`我方 ${String(this.php).padStart(3)}　敵方 ${String(this.ehp).padStart(3)}`+(this.c?.qaFixture===true?`　防 ${heights[this.guardStance]??'—'}　敵預備 ${heights[duelQaEnemyStance(this.enemyAttackIndex)]}`:''),160,24,6.5,'#e8dec4','center')
     const af=FACTION_BY_ID[this.c?.attacker],df=FACTION_BY_ID[this.c?.defender]
     drawDuelSpacingCue(r,{leftX:playerX,rightX:enemyX,y:171})
     drawDuelFighter(r,{
@@ -236,7 +241,7 @@ export class DuelScene{
       })
     }
     r.fillRect(0,190,320,34,'rgba(10,8,6,.82)')
-    r.text(this.autoMode&&!this.modeSelect?'自動一騎討ち中　A 命令':'← → 移動　B+↑/↓ 上下段攻擊　B 中段　C 防禦　A 命令',160,197,6.2,'#eadbb9','center')
+    r.text(this.autoMode&&!this.modeSelect?'自動一騎討ち中　A 命令':'←→ 移動　B 攻擊／C 防禦＋↑↓ 段位　A 命令',160,197,6.2,'#eadbb9','center')
     if(this.message)r.text(this.message,160,211,6.5,this.enemyRage>0?'#ff9d72':'#cfc19f','center')
     if(this.commandOpen){r.panel(108,61,104,88,'#000','#a96e16',smallPanel);r.text('命令',160,69,9,'#f0d57f','center');DUEL_COMMANDS.forEach((cmd,i)=>r.text(`${i===this.commandIndex?'▶':'　'}${cmd}`,126,88+i*14,8,i===this.commandIndex?COLORS.cyan:'#ddd0ad'))}
     if(this.weaponSelect)this.drawWeaponSelect()

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DUEL_COMMANDS, DUEL_MODES, DUEL_VIEWPORT, autoDuelIntent, cycleDuelMode, duelCameraX, duelStartingPositions } from '../src/game/duel-parity.js'
+import { DUEL_COMMANDS, DUEL_MODES, DUEL_VIEWPORT, autoDuelIntent, cycleDuelMode, duelCameraX, duelStartingPositions, duelDirectionalStance, duelGuardMatches, duelQaEnemyStance } from '../src/game/duel-parity.js'
 
 test('duel exposes original manual / auto choice',()=>{
   assert.deepEqual(DUEL_MODES.map((mode)=>mode.id),['manual','auto'])
@@ -148,4 +148,32 @@ test('opening manual duel command menu prevents an enemy attack on the same upda
   assert.equal(scene.php,100)
   scene.update(500,{consume:()=>null,isDown:()=>false})
   assert.equal(scene.php,100)
+})
+
+
+test('directional guard and attack input resolve high, middle, low and conflicting keys',()=>{
+  assert.equal(duelDirectionalStance(true,false),'high')
+  assert.equal(duelDirectionalStance(false,true),'low')
+  assert.equal(duelDirectionalStance(false,false),'middle')
+  assert.equal(duelDirectionalStance(true,true),'middle')
+  assert.equal(duelGuardMatches('high','high'),true)
+  assert.equal(duelGuardMatches('high','low'),false)
+  assert.equal(duelGuardMatches(null,'middle'),false)
+  assert.equal(duelGuardMatches(null,null),false)
+  assert.deepEqual([0,1,2,3].map(duelQaEnemyStance),['middle','high','low','middle'])
+})
+
+test('QA manual guard height affects only matching attack and releases without C',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  const conflict={kind:'siege',qaFixture:true}
+  const scene=new DuelScene({store:{pendingConflict:conflict},audio:{alert(){},confirm(){}}})
+  const guard=(...keys)=>scene.updateManualPlayer(0,{isDown:key=>keys.includes(key),consume:()=>null})
+  const hit=()=>{scene.ex=scene.px+35;scene.enemyCd=0;scene.updateEnemy(0)}
+  guard('c');hit();assert.equal(scene.php,98)
+  guard('c','ArrowUp');hit();assert.equal(scene.php,96)
+  guard('C','ArrowUp');hit();assert.equal(scene.php,88)
+  guard('ArrowDown');assert.equal(scene.guardStance,null);hit();assert.equal(scene.php,80)
+  guard('c','ArrowUp');hit();assert.equal(scene.php,78)
+  guard('c','ArrowDown');hit();assert.equal(scene.php,76)
+  assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
 })
