@@ -20,6 +20,9 @@ test('contact projection preserves every opposing identity for one attacker',()=
 test('contact projection is empty for absent or malformed previews',()=>{
   assert.deepEqual(tacticalPreviewContactPairs(null),[])
   assert.deepEqual(tacticalPreviewContactPairs({units:[{side:'attacker'}]}),[])
+  assert.deepEqual(tacticalPreviewContactPairs({status:'engineering-preview',units:[...preview.units,null]}),[])
+  assert.deepEqual(tacticalPreviewContactPairs({status:'engineering-preview',units:[...preview.units,{...preview.units[1]}]}),[])
+  assert.deepEqual(tacticalPreviewContactPairs({status:'engineering-preview',units:preview.units.map((u,i)=>i?u:{...u,position:{x:81,y:96}})}),[])
 })
 
 test('contacting attacker remains stopped while pair identities remain queryable',()=>{

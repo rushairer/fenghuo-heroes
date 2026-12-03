@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { FieldBattleScene } from '../src/scenes/field-battle.js'
+
+function fixture(speed='normal',ordersClosed=false){
+  const conflict={kind:'field',attackerOfficers:['A'],defenderOfficers:['B','C'],
+    attackerTroops:100,defenderTroops:200,runtime:{phase:'battle',speed,day:4,ordersClosed,
+      tacticalPreview:{status:'engineering-preview',units:[
+        {side:'attacker',officerName:'A',position:{x:80,y:96},target:null},
+        {side:'defender',officerName:'B',position:{x:88,y:96},target:null},
+        {side:'defender',officerName:'C',position:{x:88,y:104},target:null},
+      ]}}}
+  let saves=0
+  const store={pendingConflict:conflict,save(){saves++}}
+  const app={store,audio:{confirm(){},move(){},cancel(){},alert(){}},go(){throw Error('unexpected scene change')}}
+  const scene=new FieldBattleScene(app)
+  return {scene,conflict,saveCount:()=>saves,press:key=>scene.update(0,{consume:()=>key})}
+}
+
+test('normal contact selects named pair and formation without mutating campaign',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  const before=structuredClone(conflict)
+  press('Enter')
+  assert.equal(scene.window,'contact')
+  assert.equal(scene.contactPairs().length,2)
+  press('ArrowDown');press('c')
+  assert.deepEqual(scene.contactPair,{attackerName:'A',defenderName:'C'})
+  assert.equal(scene.contactFormation.phase,'formation')
+  press('ArrowRight');press('c')
+  assert.equal(scene.contactFormation.selected,2)
+  assert.equal(scene.contactFormation.applied,false)
+  press('x')
+  assert.equal(scene.contactFormation.phase,'formation')
+  press('x');press('x')
+  assert.equal(scene.window,null)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
+
+test('fast speed blocks formation selection and closed orders retain day control',()=>{
+  const {scene,conflict,press,saveCount}=fixture('fast')
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('ArrowRight');press('c')
+  assert.equal(scene.contactFormation.phase,'blocked')
+  assert.equal(scene.contactFormation.selected,null)
+  press('x');press('x')
+  assert.equal(scene.window,null)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+  assert.equal(fixture('normal',true).scene.openContactPreview(),false)
+})
+
+test('no valid contact or stale selected pair cannot proceed',()=>{
+  const {scene,press,conflict}=fixture()
+  press('Enter');press('c')
+  assert.equal(scene.contactFormation.phase,'formation')
+  scene.runtime.tacticalPreview.units[1].position={x:160,y:96}
+  press('c')
+  assert.equal(scene.contactFormation,null)
+  scene.runtime.tacticalPreview.units[2].position={x:160,y:104}
+  press('c')
+  assert.equal(scene.window,null)
+  assert.equal(scene.openContactPreview(),false)
+  assert.equal(conflict.runtime.day,4)
+})

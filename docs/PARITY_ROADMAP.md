@@ -545,3 +545,13 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] An explicit move with complete distinct named rosters initializes isolated logical-canvas units. Each closed-day transition advances attacking units one orthogonal input-grid step toward individual targets; wait clears preview targets and defenders remain stationary. Opposing contact within one input step holds the attacker and is shown on the map. The scene shows projected positions and destinations; the destination picker uses the unscrolled grid. Positions survive serialization and intermission, and failed day persistence restores them. Missing/malformed rosters or positions retain the intent-only fallback.
 - [ ] Deployment, step rate, contact radius, wait scope and stationary defender are provisional engineering choices. No strategic army coordinates, real squads, tactic eligibility, damage or combat results change. Original geometry, actual combat effects and both-side orders require Chinese-edition observations; no source evidence or canonical activation changed.
+
+### Battle lifecycle regression repair (2026-12-02)
+
+- CI run 46718819716 at 8cb1bf3 reported 945 passing and 3 failing tests. Reconcile older integration assertions with siege provision debit, single-human intermission and isolated field movement. Assert exact day-30 debit, real scene suspension, reload and automatic resumption without double charging; retain no-casualty assertions and verify preview movement after order close. Both scenes report a contextual day-30 failure without dropping the encounter. No combat formula or canonical activation changed.
+
+### Contact projection and lifecycle restoration (2026-12-03)
+
+- [x] CI 46922330164 (330a66f) found three previously fixed integration failures because the commit tree used an older base. Restore the six affected paths from the passing 3357e73 baseline while retaining the named pair projection. Check the candidate commit diff before changing main.
+- [x] In the active field scene, START on an open day with valid provisional contacts opens a named pair list. C enters the existing five-slot normal-speed formation preview; fast speed does not permit selection. B returns through the windows. Reject stale contacts and invalid preview geometry. No formation application, save write, day advancement, duel, or damage is implied.
+- [ ] Actual original contact transition, five formation geometries/order, squad combat and duel consequences still require direct Chinese-edition evidence. START, pair selection and slot numbering are engineering conventions, not verified original controls. No original evidence or canonical activation changes.

@@ -52,7 +52,10 @@ export function holdTacticalPreview(c,p){
 const contact=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))<=g.step
 // Preserve both identities even when one attacker contacts several defenders.
 export function tacticalPreviewContactPairs(p){
-  const units=p?.units??[]
+  const units=p?.units
+  if(p?.status!==status||!Array.isArray(units)||units.length>slots*2||
+    !units.every(u=>u&&['attacker','defender'].includes(u.side)&&validName(u.officerName)&&validFieldMovePoint(u.position))||
+    new Set(units.map(u=>u.officerName)).size!==units.length)return []
   const pairs=[]
   for(const a of units){
     if(a.side!=='attacker')continue

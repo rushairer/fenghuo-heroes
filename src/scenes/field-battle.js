@@ -37,7 +37,8 @@ import {
   transitionFieldMoveDraft,
 } from '../game/field-battle-move.js'
 
-import { tacticalPreviewContacts } from '../game/field-tactical-preview.js'
+import { tacticalPreviewContacts, tacticalPreviewContactPairs, normalizeTacticalPreview } from '../game/field-tactical-preview.js'
+import { CLOSE_FORMATION_COUNT, initialCloseFormationPreview, transitionCloseFormationPreview } from '../game/close-battle-formation.js'
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
 
@@ -58,6 +59,9 @@ export class FieldBattleScene{
     this.commandIndex=0
     this.inspectionIndex=0
     this.tacticIndex=0
+    this.contactIndex=0
+    this.contactPair=null
+    this.contactFormation=null
     this.scrollX=0
     this.scrollY=0
     this.message=''
@@ -172,6 +176,11 @@ export class FieldBattleScene{
       return
     }
 
+    if(this.window==='contact'){
+      this.updateContactPreview(b)
+      return
+    }
+
     if(this.window==='move-officer'||this.window==='move-destination'){
       this.updateMoveDraft(b)
       return
@@ -231,7 +240,7 @@ export class FieldBattleScene{
           this.app.audio.confirm()
           this.app.go('strategy')
         }catch(error){
-          this.message=error.message??'暫定跨月續戰不可用。'
+          this.message='30日段落未能續戰：'+(error instanceof Error?error.message:'暫定跨月續戰不可用。')
           this.app.audio.alert()
         }
         return
@@ -253,6 +262,8 @@ export class FieldBattleScene{
       }
       return
     }
+
+    if(b==='START'&&this.openContactPreview())return
 
     const action=fieldBattleInputAction(b,{windowOpen:false})
     if(action==='status-window'){
@@ -278,6 +289,96 @@ export class FieldBattleScene{
       if(b==='DOWN')this.scrollY=clamp(this.scrollY+1,-8,8)
       this.app.audio.move()
     }
+  }
+
+  // Engineering preview only; derive pairs from the current validated roster/positions.
+  contactPairs(){
+    return tacticalPreviewContactPairs(normalizeTacticalPreview(this.conflict,this.runtime.tacticalPreview))
+  }
+
+  openContactPreview(){
+    if(this.phase!=='battle'||this.window||this.runtime.ordersClosed||this.runtime.carryoverPending||
+      !['normal','fast'].includes(this.runtime.speed)||!this.contactPairs().length)return false
+    this.contactIndex=0
+    this.contactPair=null
+    this.contactFormation=null
+    this.window='contact'
+    this.app.audio.confirm()
+    return true
+  }
+
+  updateContactPreview(button){
+    const pairs=this.contactPairs()
+    if(!pairs.length||this.runtime.ordersClosed||this.runtime.carryoverPending){
+      this.window=null;this.contactPair=null;this.contactFormation=null
+      return
+    }
+    if(this.contactFormation){
+      const active=pairs.some(pair=>pair.attackerName===this.contactPair?.attackerName&&
+        pair.defenderName===this.contactPair?.defenderName)
+      if(!active||this.contactFormation.speed!==this.runtime.speed){
+        this.contactFormation=null;this.contactPair=null;return
+      }
+      if(button==='B'){
+        if(this.contactFormation.phase==='confirmed'){
+          this.contactFormation=transitionCloseFormationPreview(this.contactFormation,'B')
+        }else{
+          this.contactFormation=null;this.contactPair=null
+        }
+        this.app.audio.cancel();return
+      }
+      const next=transitionCloseFormationPreview(this.contactFormation,button)
+      if(next!==this.contactFormation){
+        this.contactFormation=next
+        if(button==='C')this.app.audio.confirm()
+        else this.app.audio.move()
+      }
+      return
+    }
+    this.contactIndex=clamp(this.contactIndex,0,pairs.length-1)
+    if(button==='B'){this.window=null;this.app.audio.cancel();return}
+    if(button==='UP'||button==='DOWN'){
+      this.contactIndex=(this.contactIndex+pairs.length+(button==='UP'?-1:1))%pairs.length
+      this.app.audio.move();return
+    }
+    if(button==='C'&&['normal','fast'].includes(this.runtime.speed)){
+      this.contactPair=pairs[this.contactIndex]
+      this.contactFormation=transitionCloseFormationPreview({
+        ...initialCloseFormationPreview(),speed:this.runtime.speed,
+      },'C')
+      this.app.audio.confirm()
+    }
+  }
+
+  drawContactPreview(){
+    const r=this.app.r
+    r.panel(20,26,280,166,'#050505','#9b6514')
+    r.text('部隊接戰・工程預覽',160,36,10,'#efd27d','center')
+    if(!this.contactFormation){
+      const pairs=this.contactPairs()
+      const index=clamp(this.contactIndex,0,Math.max(0,pairs.length-1))
+      const start=Math.max(0,Math.min(pairs.length-6,index-2))
+      pairs.slice(start,start+6).forEach((pair,i)=>{
+        const active=start+i===index
+        r.text((active?'▶ ':'　')+pair.attackerName+' ／ '+pair.defenderName,35,56+i*15,8,active?COLORS.cyan:'#ddd0ad')
+      })
+      if(!pairs.length)r.text('無接觸部隊',160,90,8,'#ddd0ad','center')
+      r.text('↑↓ 選擇接觸雙方　C 決定　B 返回',160,157,7,'#a99d82','center')
+    }else{
+      const p=this.contactFormation
+      r.text(this.contactPair.attackerName+' ／ '+this.contactPair.defenderName,160,57,9,COLORS.cyan,'center')
+      if(p.phase==='formation'){
+        r.text('決定陣形',160,78,9,'#efd27d','center')
+        for(let i=0;i<CLOSE_FORMATION_COUNT;i++){
+          r.text(String(i+1),64+i*48,99,13,i===p.index?COLORS.cyan:'#ddd0ad','center')
+        }
+        r.text('←→ 選擇　C 決定　B 返回',160,157,7,'#a99d82','center')
+      }else{
+        r.text(p.phase==='blocked'?'快速：不提供陣形選擇':'本次預覽陣形 '+p.selected,160,99,9,'#efd27d','center')
+        r.text(p.phase==='confirmed'?'B 返回陣形':'B 返回接觸名冊',160,157,7,'#a99d82','center')
+      }
+    }
+    r.text('暫定接觸／編號・不結算戰果或改寫存檔',160,177,6,'#a99d82','center')
   }
 
   updateInspection(button){
@@ -592,7 +693,7 @@ export class FieldBattleScene{
       ?'30日段落　START 暫定跨月　P 保存'
       :this.runtime.ordersClosed
         ?'START 手動換日（非原版計時）'
-        :preview&&tacticalPreviewContacts(preview).length?'暫定接觸・停止移動・不結算傷亡':'未校準的傷害／速度／勝負公式不套用'
+        :preview&&tacticalPreviewContacts(preview).length?'START 接戰預覽・不結算傷亡':'未校準的傷害／速度／勝負公式不套用'
     r.text(timingHint,160,211,6,'#9f947b','center')
 
     if(this.window==='move-destination'&&this.runtime.moveDraft?.target){
@@ -636,6 +737,7 @@ export class FieldBattleScene{
     }
 
     if(this.window==='officer-roster'||this.window==='officer-status')this.drawOfficerInspection()
+    if(this.window==='contact')this.drawContactPreview()
 
     if(this.window==='command'){
       const context=this.commandContext()

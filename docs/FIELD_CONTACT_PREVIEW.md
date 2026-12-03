@@ -1,3 +1,3 @@
-# Field contact projection
+# Field contact projection and close formation preview
 
-The tactical preview now exposes exact attacker/defender identity pairs for every contact. A single attacker can contact multiple defenders; the aggregate stop list remains deduplicated. Contact remains an engineering projection based on the provisional logical grid. This helper does not advance time, write saves, apply formation, trigger duels, change troops, calculate damage, or decide victory. Original contact geometry and the transition into close unit combat still require direct Chinese-edition captures.
+Named contact pairs are derived from validated provisional positions. START opens the pair list on an open battle day; C opens the five-slot normal-speed formation preview (fast speed blocks selection); B returns through the windows. Selection is transient and does not write saves, advance the day, change troops, apply formation, trigger a duel, or decide victory. Slot numbering and START are engineering conventions. Original contact geometry, formation order, and combat effects still require direct Chinese-edition evidence.
