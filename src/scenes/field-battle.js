@@ -39,6 +39,8 @@ import {
 
 import { tacticalPreviewContacts, tacticalPreviewContactPairs, normalizeTacticalPreview } from '../game/field-tactical-preview.js'
 import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview } from '../game/close-squad-preview.js'
+import { DUEL_MODES } from '../game/duel-parity.js'
+import { initialDuelPreparationPreview, transitionDuelPreparationPreview, duelPreparationBlockers } from '../game/duel-preparation-preview.js'
 import { CLOSE_FORMATION_COUNT, initialCloseFormationPreview, transitionCloseFormationPreview } from '../game/close-battle-formation.js'
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
@@ -385,7 +387,7 @@ export class FieldBattleScene{
       if(button==='C'){
         const review=fieldDuelPreparation(this.conflict,this.app.store,state.duelContact)
         if(!review){this.app.audio.alert();return}
-        this.duelPrep={review,index:0,selected:null}
+        this.duelPrep=initialDuelPreparationPreview(review)
         this.app.audio.confirm()
       }
       return
@@ -409,47 +411,64 @@ export class FieldBattleScene{
   }
 
   updateDuelPreparation(button){
-    if(button==='B'){this.duelPrep=null;this.app.audio.cancel();return}
     const current=fieldDuelPreparation(this.conflict,this.app.store,this.closeSquads.duelContact)
-    const prep=this.duelPrep
-    if(!current||JSON.stringify(current)!==JSON.stringify(prep.review)){
-      this.duelPrep=null
+    const result=transitionDuelPreparationPreview(this.duelPrep,current,button)
+    this.duelPrep=result.state
+    if(result.status==='stale'){
       this.message='一騎討武器資料已變更，請重新查看。'
       this.app.audio.alert()
-      return
-    }
-    const options=current.attacker.weapons??[]
-    if(!options.length){if(button==='C')this.app.audio.alert();return}
-    if(button==='UP'||button==='DOWN'){
-      prep.index=(prep.index+options.length+(button==='UP'?-1:1))%options.length
-      prep.selected=null
-      this.app.audio.move()
-    }else if(button==='C'){
-      prep.selected=options[prep.index]
-      this.app.audio.confirm()
+    }else if(result.status==='cancelled'||(result.status==='updated'&&button==='B')){
+      this.app.audio.cancel()
+    }else if(result.status==='blocked'){
+      this.app.audio.alert()
+    }else if(result.status==='updated'){
+      if(button==='C')this.app.audio.confirm()
+      else this.app.audio.move()
     }
   }
 
   drawDuelPreparation(){
-    const r=this.app.r,{review,index,selected}=this.duelPrep
+    const r=this.app.r,{review,index,selected,phase,modeIndex,mode}=this.duelPrep
     const options=review.attacker.weapons
     r.panel(20,20,280,181,'#050505','#9b6514')
-    r.text('一騎討・武器選擇預覽',160,29,10,'#efd27d','center')
+    r.text(phase==='weapon'?'一騎討・武器選擇預覽':'一騎討・操作方式預覽',160,29,10,'#efd27d','center')
     r.text(review.attacker.name+' ／ '+review.defender.name,160,44,8,COLORS.cyan,'center')
     const enemy=review.defender.weapons
     r.text('敵將武器：'+(enemy===null?'未知':enemy.length+' 項已記錄'),160,59,7,'#ddd0ad','center')
-    if(!options?.length){
-      r.text(options===null?'我方武器資料未知':'我方已記錄武器為空',160,99,9,'#ddd0ad','center')
+    if(phase==='weapon'){
+      if(!options?.length){
+        r.text(options===null?'我方武器資料未知':'我方已記錄武器為空',160,99,9,'#ddd0ad','center')
+      }else{
+        const start=Math.max(0,Math.min(options.length-5,index-2))
+        options.slice(start,start+5).forEach((label,i)=>{
+          const active=start+i===index
+          r.text((active?'▶ ':'　')+label,40,75+i*13,8,active?COLORS.cyan:'#ddd0ad')
+        })
+        r.text('↑↓ 選擇　C 決定武器',160,146,7,COLORS.cyan,'center')
+      }
+      r.text('武器效果及雙方體力尚未校準',160,165,7,'#a99d82','center')
+      r.text('B 返回接觸・不改寫存檔',160,184,6.5,'#a99d82','center')
+    }else if(phase==='mode'){
+      r.text('武器：'+selected,160,77,8,'#ddd0ad','center')
+      DUEL_MODES.forEach((item,i)=>r.text((i===modeIndex?'▶ ':'　')+item.label,160,101+i*19,9,
+        i===modeIndex?COLORS.cyan:'#ddd0ad','center'))
+      r.text('方向鍵選擇　C 確認預覽',160,157,7,COLORS.cyan,'center')
+      r.text('B 返回武器・不開始戰鬥',160,184,6.5,'#a99d82','center')
     }else{
-      const start=Math.max(0,Math.min(options.length-5,index-2))
-      options.slice(start,start+5).forEach((label,i)=>{
-        const active=start+i===index
-        r.text((active?'▶ ':'　')+label,40,75+i*13,8,active?COLORS.cyan:'#ddd0ad')
-      })
-      r.text(selected===null?'↑↓ 選擇　C 確認預覽':'已確認預覽：'+selected,160,146,7,COLORS.cyan,'center')
+      const label=DUEL_MODES.find(item=>item.id===mode)?.label??'—'
+      r.text('武器：'+selected+'　操作：'+label,160,77,8,COLORS.cyan,'center')
+      const blockers=duelPreparationBlockers(review)
+      const labels={
+        'enemy-inventory-unknown':'敵將武器資料未知',
+        'enemy-inventory-empty':'敵將已記錄武器為空',
+        'enemy-weapon-selection-unverified':'敵將武器選擇規則未校準',
+        'weapon-strength-weight-unverified':'武器強度／重量未校準',
+        'officer-stamina-unverified':'武將體力未校準',
+        'duel-effects-unverified':'一騎討效果及戰果未校準',
+      }
+      blockers.forEach((id,i)=>r.text(labels[id],160,98+i*15,7,'#ddd0ad','center'))
+      r.text('尚不能開始戰鬥　B 返回操作方式',160,184,6.5,'#a99d82','center')
     }
-    r.text('武器效果及雙方體力尚未校準',160,165,7,'#a99d82','center')
-    r.text('B 返回・不開始戰鬥或改寫存檔',160,184,6.5,'#a99d82','center')
   }
 
   drawCloseSquads(){

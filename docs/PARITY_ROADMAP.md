@@ -573,3 +573,9 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] On a named commander-contact barrier, C opens a transient weapon review. A new optional officer `duelWeaponInventory` stores distinct explicit labels only; legacy absence is unknown, an empty array is known empty, and malformed arrays are rejected on save load. The existing canonical deployed-officer identity guards resolve both participants independently; no QA weapons or inferred inventory enter the campaign. Known attacker choices can be reviewed and confirmed without modifying equipment, day, resources or saves. Changed inventory invalidates the review. B returns to the frozen contact.
 - [ ] Original inventories, weapon identity/strength/weight, defender choice, stamina, actual duel launch and consequences remain uncalibrated. No original evidence or default canonical activation changes. The optional field, label bounds and C/B flow are engineering conventions, not measured original controls.
+
+
+### Named duel control mode preparation (2026-12-03)
+
+- [x] Reuse the existing manual/automatic mode vocabulary and cycling rule in the field contact preparation after an explicit attacker weapon choice. The local state machine supports weapon → mode → confirmed preview, reversible B navigation and stale-inventory rejection at each stage. Unknown/empty own inventory blocks progression; confirmed mode cannot launch the QA simulator or change resources, time, equipment or saves. Explain distinct missing enemy inventory/selection and uncalibrated strength, weight, stamina and effects.
+- [ ] Capture target-edition weapon list and strength/weight values, both officers' pre/post stamina, opponent selection, manual/auto outcomes, and return to the unit battle using the same repeatable starting save. Do not assign synthetic HP or apply an invented formula to the campaign. The local review and its controls remain engineering conventions, not a verified duel launch.
