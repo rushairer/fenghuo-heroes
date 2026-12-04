@@ -38,7 +38,7 @@ import {
 } from '../game/field-battle-move.js'
 
 import { tacticalPreviewContacts, tacticalPreviewContactPairs, normalizeTacticalPreview } from '../game/field-tactical-preview.js'
-import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeSquadTargets } from '../game/close-squad-preview.js'
+import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeSquadTargets, closeRetreatAvailable } from '../game/close-squad-preview.js'
 import { DUEL_MODES } from '../game/duel-parity.js'
 import { initialDuelPreparationPreview, transitionDuelPreparationPreview, duelPreparationBlockers } from '../game/duel-preparation-preview.js'
 import { CLOSE_FORMATION_COUNT, initialCloseFormationPreview, transitionCloseFormationPreview } from '../game/close-battle-formation.js'
@@ -501,6 +501,7 @@ export class FieldBattleScene{
     }
     if(this.closeTargetDraft&&!state.duelContact){this.updateCloseTargetDraft(button);return}
     if(button==='B'){this.closeSquads=null;this.closeTargetDraft=null;this.closeDefenseDraft=null;this.duelPrep=null;this.app.audio.cancel();return}
+    if(state.retreatComplete)return
     if(state.duelContact){
       if(button==='C'){
         const review=fieldDuelPreparation(this.conflict,this.app.store,state.duelContact)
@@ -525,6 +526,7 @@ export class FieldBattleScene{
     }
     if(button==='C'){
       const actor=state.actors[this.closeActorIndex],order=CLOSE_SQUAD_ORDERS[this.closeOrderIndex].id
+      if(actor.exited||(order==='retreat'&&!closeRetreatAvailable(state))){this.app.audio.alert();return}
       if(order==='target'){
         const targets=closeSquadTargets(state)
         this.closeTargetDraft={actorId:actor.id,index:Math.max(0,targets.findIndex(row=>row.id===actor.targetId))}
@@ -650,6 +652,7 @@ export class FieldBattleScene{
     r.text(this.contactPair.attackerName+' ／ '+this.contactPair.defenderName+'　步 '+state.ticks,160,44,7,COLORS.cyan,'center')
     r.strokeRect(31,58,119,78,'#514829',1)
     for(const actor of state.actors){
+      if(actor.exited)continue
       const x=35+actor.x*5.4,y=62+actor.y*5.5
       const selected=actor===state.actors[this.closeActorIndex]
       r.fillRect(x-2,y-2,5,5,selected?COLORS.cyan:'#ddd0ad')
@@ -662,9 +665,15 @@ export class FieldBattleScene{
     const start=Math.max(0,Math.min(state.actors.length-5,this.closeActorIndex-2))
     state.actors.slice(start,start+5).forEach((actor,i)=>{
       const active=start+i===this.closeActorIndex
-      const label=CLOSE_SQUAD_ORDERS.find(o=>o.id===actor.order).label
+      const label=actor.exited?'已離場':CLOSE_SQUAD_ORDERS.find(o=>o.id===actor.order).label
       r.text((active?'▶ ':'　')+actor.label+' '+label,157,59+i*14,7,active?COLORS.cyan:'#ddd0ad')
     })
+    if(state.retreatComplete){
+      r.text('我將已離場・部隊退卻演練完成',160,146,9,COLORS.cyan,'center')
+      r.text('不計士氣、兵力或戰役結果',160,164,7,'#a99d82','center')
+      r.text('B 返回接戰準備',160,188,7,'#a99d82','center')
+      return
+    }
     if(state.duelContact){
       r.text('武將接觸・一騎討預備',160,146,9,COLORS.cyan,'center')
       r.text(state.duelContact.attackerName+' ／ '+state.duelContact.defenderName,160,161,8,'#efd27d','center')
@@ -676,7 +685,7 @@ export class FieldBattleScene{
       (state.enemyOrder==='approach'?'接近':'待機'),160,146,8,COLORS.cyan,'center')
     const selectedActor=state.actors[this.closeActorIndex]
     const target=closeSquadTargets(state).find(row=>row.id===selectedActor.targetId)
-    r.text(target?'目標：'+target.label+'　C 改令':'↑↓ 選隊　←→ 選令　C 下令',160,161,7,'#a99d82','center')
+    r.text(selectedActor.exited?'已離場・不可再下令':CLOSE_SQUAD_ORDERS[this.closeOrderIndex].id==='retreat'&&!closeRetreatAvailable(state)?'退卻暫不可用・先演練一步':target?'目標：'+target.label+'　C 改令':'↑↓ 選隊　←→ 選令　C 下令',160,161,7,'#a99d82','center')
     r.text('A 敵方行動　START 一步　B 返回',160,174,7,'#a99d82','center')
     r.text('敵隊 '+(state.enemySquads===null?'未知':state.enemySquads.length+' 自訂')+
       '　小隊接觸 '+state.squadContacts.length+'・不計傷亡',160,188,6,'#a99d82','center')
