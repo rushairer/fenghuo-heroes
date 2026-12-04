@@ -63,3 +63,40 @@ test('blockers distinguish enemy inventory states and never imply calibrated eff
     assert.ok(blockers.includes('duel-effects-unverified'))
   }
 })
+
+test('explicit opposing weapon rehearsal is reversible and never enables launch',()=>{
+  const live={...review,defender:{name:'B',weapons:['丙','丁']}}
+  const before=structuredClone(live),f=fixture(live)
+  f.press('C');f.press('C')
+  assert.equal(f.press('A'),'updated')
+  assert.equal(f.state().phase,'enemy-weapon')
+  assert.equal(f.press('DOWN'),'updated')
+  assert.equal(f.press('B'),'updated')
+  assert.equal(f.state().enemySelected,null)
+  f.press('A');f.press('UP');f.press('C')
+  assert.equal(f.state().enemySelected,'丁')
+  assert.equal(f.state().phase,'ready')
+  f.press('A');assert.equal(f.state().enemyIndex,1)
+  f.press('DOWN');f.press('B')
+  assert.equal(f.state().enemySelected,'丁')
+  assert.equal(f.press('START'),'blocked')
+  assert.equal(f.press('C'),'blocked')
+  assert.ok(duelPreparationBlockers(live).includes('enemy-weapon-selection-unverified'))
+  assert.deepEqual(live,before)
+  f.press('B')
+  assert.equal(f.state().enemySelected,null)
+  assert.equal(f.state().phase,'mode')
+})
+test('opposing inventory absence blocks rehearsal and a changed inventory invalidates it',()=>{
+  for(const weapons of [null,[]]){
+    const live={...review,defender:{name:'B',weapons}}
+    const f=fixture(live)
+    f.press('C');f.press('C')
+    assert.equal(f.press('A'),'blocked')
+    assert.equal(f.state().phase,'ready')
+  }
+  const f=fixture()
+  f.press('C');f.press('C');f.press('A')
+  assert.equal(f.press('C',{...review,defender:{name:'B',weapons:['丁']}}),'stale')
+  assert.equal(f.state(),null)
+})
