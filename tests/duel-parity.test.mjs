@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DUEL_COMMANDS, DUEL_MODES, DUEL_VIEWPORT, autoDuelIntent, cycleDuelMode, duelCameraX, duelStartingPositions, duelDirectionalStance, duelGuardMatches, duelQaEnemyStance } from '../src/game/duel-parity.js'
+import { DUEL_COMMANDS, DUEL_MODES, DUEL_VIEWPORT, autoDuelIntent, cycleDuelMode, duelCameraX, duelStartingPositions, duelDirectionalStance, duelGuardMatches, duelQaEnemyStance, duelOutcomeProjection } from '../src/game/duel-parity.js'
 
 test('duel exposes original manual / auto choice',()=>{
   assert.deepEqual(DUEL_MODES.map((mode)=>mode.id),['manual','auto'])
@@ -310,4 +310,56 @@ test('ordinary duel defeat and victory keep explicit terminal reasons',async()=>
   assert.equal(won.result,'勝')
   assert.equal(won.resultReason,'enemy-defeated')
   assert.equal(won.message,'敵將體力耗盡。')
+})
+
+
+test('documented duel outcomes distinguish unit defeat, army commander loss and capture without settlement',()=>{
+  for(const [reason,side] of [['enemy-defeated','defender'],['player-defeated','attacker']]){
+    const unknown=duelOutcomeProjection(reason)
+    assert.equal(unknown.side,side)
+    assert.equal(unknown.officerFate,'death')
+    assert.equal(unknown.unitOutcome,'defeated')
+    assert.equal(unknown.armyOutcome,null)
+    assert.equal(duelOutcomeProjection(reason,'unit-commander').armyOutcome,null)
+    assert.equal(duelOutcomeProjection(reason,'army-commander').armyOutcome,'defeated')
+    assert.equal(unknown.applied,false)
+    assert.ok(Object.isFrozen(unknown))
+  }
+  const surrendered=duelOutcomeProjection('surrender','army-commander')
+  assert.equal(surrendered.officerFate,'captured')
+  assert.equal(surrendered.armyOutcome,'officers-captured')
+  assert.equal(duelOutcomeProjection('surrender').armyOutcome,null)
+  assert.equal(duelOutcomeProjection('enemy-defeated','ruler'),null)
+  assert.equal(duelOutcomeProjection('taunt'),null)
+})
+
+test('duel withdrawal is a return to retreating unit combat rather than inferred army defeat',()=>{
+  const withdrawal=duelOutcomeProjection('retreat','army-commander')
+  assert.equal(withdrawal.returnToUnitCombat,true)
+  assert.equal(withdrawal.unitOutcome,'retreating')
+  assert.equal(withdrawal.moraleEffect,'decrease')
+  assert.equal(withdrawal.armyOutcome,null)
+  assert.equal(withdrawal.officerFate,null)
+  assert.equal(withdrawal.applied,false)
+  const persuaded=duelOutcomeProjection('persuaded')
+  assert.equal(persuaded.officerFate,'edition-dependent')
+  assert.equal(persuaded.armyOutcome,null)
+})
+
+test('QA duel records qualitative outcomes locally without inferring a commander or changing the encounter',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  const conflict=Object.freeze({kind:'siege',qaFixture:true})
+  const scene=new DuelScene({store:{pendingConflict:conflict},audio:{confirm(){}}})
+  scene.weaponSelect=false;scene.modeSelect=false
+  scene.commandOpen=true;scene.commandIndex=3
+  scene.executeCommand()
+  assert.equal(scene.resultReason,'retreat')
+  assert.equal(scene.outcomeProjection.returnToUnitCombat,true)
+  assert.equal(scene.outcomeProjection.applied,false)
+  assert.equal(scene.outcomeProjection.role,null)
+  assert.equal(scene.outcomeProjection.armyOutcome,null)
+  const outcome=scene.outcomeProjection
+  scene.finish(true,'enemy-defeated')
+  assert.equal(scene.outcomeProjection,outcome)
+  assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
 })
