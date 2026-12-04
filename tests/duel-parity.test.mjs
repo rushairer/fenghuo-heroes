@@ -97,7 +97,7 @@ test('automatic duel accepts player A commands without running either fighter du
     audio:{move(){},confirm(){},cancel(){},alert(){}},
     toggleHd(){signals.push('HD')},
   })
-  const press=(key,dt=16)=>scene.update(dt,{consume:()=>key,isDown:()=>false})
+  const press=(key,dt=16)=>{const queue=key?[key]:[];scene.update(dt,{consume:()=>queue.shift()??null,isDown:()=>false})}
   press('c');press('ArrowDown');press('c')
   assert.equal(scene.autoMode,true)
   const snapshot=()=>[scene.px,scene.ex,scene.php,scene.ehp,scene.autoElapsed,scene.attackCd,scene.enemyCd,scene.enemyRage,scene.hitFlash]
@@ -240,4 +240,90 @@ test('a lethal automatic QA strike also prevents the defeated enemy from retalia
   assert.equal(scene.php,8)
   assert.equal(scene.enemyAttackIndex,0)
   assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
+})
+
+
+test('automatic A preflight ignores earlier keys, pauses the frame, and preserves later menu input',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  const signals=[]
+  const scene=new DuelScene({
+    store:{pendingConflict:{kind:'siege',qaFixture:true}},
+    audio:{confirm(){},alert(){signals.push('hit')},move(){}},
+    toggleHd(){signals.push('HD')},
+  })
+  scene.weaponSelect=false;scene.modeSelect=false;scene.autoMode=true
+  scene.ex=scene.px+35;scene.php=1;scene.enemyCd=0
+  const queue=['x','h','ArrowRight','z','ArrowDown','c']
+  const tick=()=>scene.update(16,{consume:()=>queue.shift()??null,isDown:()=>false})
+  tick()
+  assert.equal(scene.commandOpen,true)
+  assert.equal(scene.result,null)
+  assert.equal(scene.php,1)
+  assert.equal(scene.autoElapsed,0)
+  assert.deepEqual(signals,['HD'])
+  assert.deepEqual(queue,['ArrowDown','c'])
+  tick();tick()
+  assert.equal(scene.commandOpen,false)
+  assert.equal(scene.enemyRage,2600)
+  assert.equal(scene.autoElapsed,0)
+})
+
+test('terminal duel commands retain distinct outcomes and never mutate the conflict',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  for(const [index,reason,result,message] of [
+    [0,'persuaded','勝','說得成功！敵將停止戰鬥。'],
+    [2,'surrender','敗','我方投降。'],
+    [3,'retreat','敗','我方退卻。'],
+  ]){
+    const conflict={kind:'siege',qaFixture:true}
+    const calls=[]
+    const scene=new DuelScene({store:{pendingConflict:conflict},go:target=>calls.push(target),audio:{confirm(){}}})
+    scene.weaponSelect=false;scene.modeSelect=false
+    scene.ehp=30;scene.php=42;scene.commandOpen=true;scene.commandIndex=index
+    const tick=(dt,key=null)=>scene.update(dt,{consume:()=>key,isDown:()=>false})
+    tick(16,'c')
+    assert.equal(scene.result,result)
+    assert.equal(scene.resultReason,reason)
+    assert.equal(scene.message,message)
+    assert.deepEqual([scene.php,scene.ehp],[42,30])
+    scene.finish(result!=='勝')
+    assert.equal(scene.resultReason,reason)
+    tick(950);assert.deepEqual(calls,[])
+    tick(1);tick(1000);assert.deepEqual(calls,['siege'])
+    assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
+  }
+})
+
+test('failed persuasion and taunt remain nonterminal',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  const scene=new DuelScene({store:{pendingConflict:{kind:'siege',qaFixture:true}},audio:{confirm(){}}})
+  for(const [index,rage] of [[0,2200],[1,2600]]){
+    scene.commandOpen=true;scene.commandIndex=index
+    scene.executeCommand()
+    assert.equal(scene.commandOpen,false)
+    assert.equal(scene.result,null)
+    assert.equal(scene.resultReason,null)
+    assert.equal(scene.enemyRage,rage)
+    assert.deepEqual([scene.php,scene.ehp],[100,100])
+  }
+})
+
+test('ordinary duel defeat and victory keep explicit terminal reasons',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  const lost=new DuelScene({store:{pendingConflict:{kind:'siege',qaFixture:true}},audio:{alert(){},confirm(){}}})
+  lost.weaponSelect=false;lost.modeSelect=false
+  lost.php=1;lost.ex=lost.px+35
+  lost.update(16,{consume:()=>null,isDown:()=>false})
+  assert.equal(lost.result,'敗')
+  assert.equal(lost.resultReason,'player-defeated')
+  assert.equal(lost.message,'我將體力耗盡。')
+
+  const won=new DuelScene({store:{pendingConflict:{kind:'siege',qaFixture:true}},audio:{alert(){},confirm(){}}})
+  won.weaponSelect=false;won.modeSelect=false
+  won.ehp=11;won.ex=won.px+35
+  const queue=['x']
+  won.update(16,{consume:()=>queue.shift()??null,isDown:()=>false})
+  assert.equal(won.result,'勝')
+  assert.equal(won.resultReason,'enemy-defeated')
+  assert.equal(won.message,'敵將體力耗盡。')
 })
