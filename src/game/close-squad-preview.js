@@ -74,24 +74,24 @@ export function setCloseEnemyOrder(state,order){
   return {...state,enemyOrder:order}
 }
 
-// Explicit hypothetical friendly withdrawal after a named commander contact.
+// Explicit hypothetical withdrawal of either side after a named commander contact.
  // The manual-backed qualitative result returns to retreating unit combat.
- // No duel is simulated here, no morale number is inferred, and the opponent
+ // No duel is simulated here, no morale number is inferred, and the other side
  // holds during this local exit rehearsal (not a claim about original AI).
-export function resumeCloseSquadAfterDuelWithdrawal(state,pair){
+export function resumeCloseSquadAfterDuelWithdrawal(state,pair,side='attacker'){
   const contact=state?.duelContact
-  if(!contact||state.retreatComplete||state.duelWithdrawal||!pair||
+  if(!['attacker','defender'].includes(side)||!contact||state.retreatComplete||state.duelWithdrawal||!pair||
     contact.attackerName!==pair.attackerName||contact.defenderName!==pair.defenderName||
     !closeRetreatAvailable({...state,duelContact:null}))return state
   const commander=state.actors.find(actor=>actor.type==='officer'&&!actor.exited)
   if(!commander||commander.label!==contact.attackerName||
     state.enemy?.officerName!==contact.defenderName)return state
-  const outcome=duelOutcomeProjection('retreat')
+  const outcome=duelOutcomeProjection(side==='attacker'?'retreat':'enemy-retreat')
   return {...state,duelContact:null,duelWithdrawal:outcome,withdrawalDraft:false,
     enemyOrder:'hold',squadContacts:[],actors:state.actors.map(actor=>{
       if(actor.exited)return actor
       const {targetId,...rest}=actor
-      return {...rest,order:'retreat'}
+      return {...rest,order:side==='attacker'?'retreat':'hold'}
     })}
 }
 
@@ -142,15 +142,17 @@ export function advanceCloseSquadPreview(state){
   const priorCommander=state.actors.find(actor=>actor.type==='officer')
   const commander=actors.find(actor=>actor.type==='officer')
   // Both moves use the pre-step snapshot, not whichever side updates first.
-  const enemy=state.enemyOrder==='approach'&&priorCommander
+  const opposingWithdrawal=state.duelWithdrawal?.side==='defender'
+  const leave=actor=>actor.exited?actor:actor.y>=limits.y?{...actor,exited:true}:{...actor,y:actor.y+1}
+  const enemy=opposingWithdrawal?leave(state.enemy):state.enemyOrder==='approach'&&priorCommander
     ?{...state.enemy,...approach(state.enemy,priorCommander)}:state.enemy
   // An overlap OR exchanged adjacent cells is contact in this discrete
   // rehearsal. The latter prevents simultaneous movement tunneling.
-  const retreatComplete=commander?.exited===true
+  const retreatComplete=opposingWithdrawal?enemy.exited===true:commander?.exited===true
   const exchanged=commander&&priorCommander&&sameCell(commander,state.enemy)&&sameCell(enemy,priorCommander)
   const duelContact=!state.duelWithdrawal&&commander&&!retreatComplete&&(sameCell(commander,enemy)||exchanged)
     ?{attackerName:commander.label,defenderName:enemy.officerName}:null
-  const enemySquads=state.enemySquads?.map(squad=>state.enemyOrder==='approach'&&priorCommander
+  const enemySquads=state.enemySquads?.map(squad=>opposingWithdrawal?leave(squad):state.enemyOrder==='approach'&&priorCommander
     ?{...squad,...approach(squad,priorCommander)}:squad)??null
   return {...state,ticks:state.ticks+1,actors,enemy,enemySquads,duelContact,retreatComplete,
     squadContacts:state.duelWithdrawal?[]:squadContacts(state,actors,enemy,enemySquads)}

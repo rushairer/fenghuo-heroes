@@ -338,3 +338,32 @@ test('named commander contact supports reversible hypothetical withdrawal and re
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
+
+
+test('opposing hypothetical duel withdrawal is selectable and retains the frozen field encounter',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  scene.runtime=conflict.runtime
+  const before=structuredClone(conflict)
+  press('Enter');press('ArrowDown');press('c');press('c');press('c')
+  press('ArrowLeft');press('c')
+  for(let i=0;i<15;i++)press('Enter')
+  assert.deepEqual(scene.closeSquads.duelContact,{attackerName:'A',defenderName:'C'})
+  press('z');press('ArrowRight')
+  assert.equal(scene.closeSquads.withdrawalSide,'defender')
+  press('x')
+  assert.equal(scene.closeSquads.withdrawalDraft,false)
+  assert.equal(scene.closeSquads.withdrawalSide,null)
+  press('z');press('ArrowRight');press('c')
+  assert.equal(scene.closeSquads.duelWithdrawal.side,'defender')
+  const held=structuredClone(scene.closeSquads.actors)
+  for(let i=0;i<7;i++)press('Enter')
+  assert.equal(scene.closeSquads.retreatComplete,true)
+  assert.equal(scene.closeSquads.enemy.exited,true)
+  assert.deepEqual(scene.closeSquads.actors,held)
+  assert.equal(scene.closeSquads.enemySquads,null)
+  press('x')
+  assert.equal(scene.closeSquads,null)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})

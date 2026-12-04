@@ -501,10 +501,13 @@ export class FieldBattleScene{
     }
     if(state.duelContact&&state.withdrawalDraft){
       if(button==='B'){
-        this.closeSquads={...state,withdrawalDraft:false}
+        this.closeSquads={...state,withdrawalDraft:false,withdrawalSide:null}
         this.app.audio.cancel()
+      }else if(button==='LEFT'||button==='RIGHT'){
+        this.closeSquads={...state,withdrawalSide:state.withdrawalSide==='defender'?'attacker':'defender'}
+        this.app.audio.move()
       }else if(button==='C'){
-        const next=resumeCloseSquadAfterDuelWithdrawal(state,this.contactPair)
+        const next=resumeCloseSquadAfterDuelWithdrawal(state,this.contactPair,state.withdrawalSide??'attacker')
         if(next===state){this.app.audio.alert();return}
         this.closeSquads=next
         this.closeTargetDraft=null
@@ -518,7 +521,7 @@ export class FieldBattleScene{
     if(state.retreatComplete)return
     if(state.duelContact){
       if(button==='A'){
-        this.closeSquads={...state,withdrawalDraft:true}
+        this.closeSquads={...state,withdrawalDraft:true,withdrawalSide:'attacker'}
         this.app.audio.confirm()
         return
       }
@@ -684,10 +687,11 @@ export class FieldBattleScene{
       r.fillRect(x-2,y-2,5,5,selected?COLORS.cyan:'#ddd0ad')
     }
     for(const squad of state.enemySquads??[]){
+      if(squad.exited)continue
       const x=35+squad.x*5.4,y=62+squad.y*5.5
       r.strokeRect(x-2,y-2,5,5,'#b75f52',1)
     }
-    r.fillRect(35+state.enemy.x*5.4-2,62+state.enemy.y*5.5-2,5,5,'#b75f52')
+    if(!state.enemy.exited)r.fillRect(35+state.enemy.x*5.4-2,62+state.enemy.y*5.5-2,5,5,'#b75f52')
     const start=Math.max(0,Math.min(state.actors.length-5,this.closeActorIndex-2))
     state.actors.slice(start,start+5).forEach((actor,i)=>{
       const active=start+i===this.closeActorIndex
@@ -695,16 +699,16 @@ export class FieldBattleScene{
       r.text((active?'▶ ':'　')+actor.label+' '+label,157,59+i*14,7,active?COLORS.cyan:'#ddd0ad')
     })
     if(state.retreatComplete){
-      r.text('我將已離場・部隊退卻演練完成',160,146,9,COLORS.cyan,'center')
+      r.text((state.duelWithdrawal?.side==='defender'?'敵將':'我將')+'已離場・部隊退卻演練完成',160,146,9,COLORS.cyan,'center')
       r.text('不計士氣、兵力或戰役結果',160,164,7,'#a99d82','center')
       r.text('B 返回接戰準備',160,188,7,'#a99d82','center')
       return
     }
     if(state.duelContact&&state.withdrawalDraft){
-      r.text('假設我將單挑退卻？',160,146,9,COLORS.cyan,'center')
+      r.text('假設'+(state.withdrawalSide==='defender'?'敵將':'我將')+'單挑退卻？',160,146,9,COLORS.cyan,'center')
       r.text('返回部隊戰並演練全隊退卻',160,161,8,'#efd27d','center')
       r.text('士氣下降僅為定性規則・不改存檔',160,174,7,'#a99d82','center')
-      r.text('C 確認假設　B 取消',160,188,7,'#a99d82','center')
+      r.text('←→ 選擇退卻方　C 確認　B 取消',160,188,7,'#a99d82','center')
       return
     }
     if(state.duelContact){
@@ -715,7 +719,7 @@ export class FieldBattleScene{
       return
     }
     if(state.duelWithdrawal){
-      r.text('假設單挑退卻・返回部隊戰',160,146,9,COLORS.cyan,'center')
+      r.text('假設'+(state.duelWithdrawal.side==='defender'?'敵將':'我將')+'退卻・返回部隊戰',160,146,9,COLORS.cyan,'center')
       r.text('士氣下降・數值未校準',160,161,8,'#efd27d','center')
       r.text('START 退卻一步　B 返回',160,188,7,'#a99d82','center')
       return
