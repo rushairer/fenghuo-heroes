@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeRetreatAvailable } from '../src/game/close-squad-preview.js'
+import { initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeRetreatAvailable, resumeCloseSquadAfterDuelWithdrawal } from '../src/game/close-squad-preview.js'
 
 const conflict={attackerOfficers:['A','B'],defenderOfficers:['C']}
 const pair={attackerName:'B',defenderName:'C'}
@@ -199,4 +199,36 @@ test('an ordinary squad that has left the rehearsal cannot generate new contact'
   assert.equal(next.actors[1].exited,true)
   assert.equal(next.squadContacts.some(c=>c.attackerId==='infantry-1'),false)
   assert.equal(next.duelContact,null)
+})
+
+
+test('hypothetical duel withdrawal resumes only the matching frozen named unit and reaches commander exit',()=>{
+  let state=initialCloseSquadPreview(conflict,plan,pair)
+  assert.equal(resumeCloseSquadAfterDuelWithdrawal(state,pair),state)
+  state=orderCloseSquadPreview(state,'officer','approach')
+  for(let i=0;i<15;i++)state=advanceCloseSquadPreview(state)
+  assert.deepEqual(state.duelContact,pair)
+  const before=structuredClone(state)
+  assert.equal(resumeCloseSquadAfterDuelWithdrawal(state,{...pair,defenderName:'X'}),state)
+  let next=resumeCloseSquadAfterDuelWithdrawal(state,pair)
+  assert.equal(next.duelContact,null)
+  assert.equal(next.duelWithdrawal.reason,'retreat')
+  assert.equal(next.duelWithdrawal.moraleEffect,'decrease')
+  assert.equal(next.duelWithdrawal.applied,false)
+  assert.equal(next.duelWithdrawal.armyOutcome,null)
+  assert.equal(next.ticks,state.ticks)
+  assert.ok(next.actors.every(actor=>actor.exited||actor.order==='retreat'))
+  assert.equal(setCloseEnemyOrder(next,'approach'),next)
+  assert.equal(orderCloseSquadPreview(next,'officer','hold'),next)
+  assert.equal(resumeCloseSquadAfterDuelWithdrawal(next,pair),next)
+  for(let i=0;i<7;i++){
+    next=advanceCloseSquadPreview(next)
+    assert.equal(next.duelContact,null)
+    assert.deepEqual(next.squadContacts,[])
+  }
+  assert.equal(next.retreatComplete,true)
+  assert.equal(next.actors[0].exited,true)
+  assert.deepEqual(next.enemy,state.enemy)
+  assert.equal(advanceCloseSquadPreview(next),next)
+  assert.deepEqual(state,before)
 })
