@@ -173,8 +173,12 @@ test('A enables opponent approach only in the local rehearsal; contact freezes i
   for(let i=0;i<14;i++)press('Enter')
   assert.deepEqual(scene.closeSquads.duelContact,{attackerName:'A',defenderName:'B'})
   const stopped=scene.closeSquads
-  press('z');press('Enter')
+  press('Enter')
   assert.equal(scene.closeSquads,stopped)
+  press('z');press('Enter')
+  assert.deepEqual(scene.closeSquads,{...stopped,withdrawalDraft:true})
+  press('x')
+  assert.deepEqual(scene.closeSquads,{...stopped,withdrawalDraft:false})
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
