@@ -416,3 +416,36 @@ test('withdrawal confirmation cannot survive loss of the selected field contact'
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
+
+test('named outcome review stays frozen, uses hypothetical commander roles and closes without saving',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  conflict.runtime.commanderPreview={attackerName:'A',defenderName:'C',status:'uncalibrated-preview',applied:false}
+  scene.runtime=conflict.runtime
+  const before=structuredClone(conflict)
+  press('Enter');press('ArrowDown');press('c');press('c');press('c')
+  press('ArrowLeft');press('c')
+  for(let i=0;i<15;i++)press('Enter')
+  const stopped=structuredClone(scene.closeSquads)
+  press('ArrowDown')
+  assert.equal(scene.closeSquads.outcomeReviewIndex,0)
+  press('ArrowDown')
+  assert.equal(scene.closeSquads.outcomeReviewIndex,1)
+  const labels=[]
+  scene.app.r={panel(){},text(label){labels.push(label)}}
+  scene.drawCloseSquads()
+  assert.ok(labels.includes('敵方 C・總大將'))
+  assert.ok(labels.includes('全軍：戰敗'))
+  press('c');press('Enter')
+  assert.equal(scene.closeSquads.ticks,stopped.ticks)
+  press('x')
+  assert.deepEqual(scene.closeSquads,stopped)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+  press('ArrowDown')
+  scene.runtime.tacticalPreview.units[2].position={x:160,y:104}
+  press('c')
+  assert.equal(scene.closeSquads,null)
+  assert.equal(scene.contactPair,null)
+  assert.equal(saveCount(),0)
+})

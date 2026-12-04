@@ -42,6 +42,7 @@ import {
 import { tacticalPreviewContacts, tacticalPreviewContactPairs, normalizeTacticalPreview } from '../game/field-tactical-preview.js'
 import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeSquadTargets, closeRetreatAvailable, resumeCloseSquadAfterDuelWithdrawal } from '../game/close-squad-preview.js'
 import { DUEL_MODES } from '../game/duel-parity.js'
+import { FIELD_DUEL_OUTCOME_REASONS, fieldDuelOutcomePreview } from '../game/field-duel-outcome-preview.js'
 import { initialDuelPreparationPreview, transitionDuelPreparationPreview, duelPreparationBlockers } from '../game/duel-preparation-preview.js'
 import { CLOSE_FORMATION_COUNT, initialCloseFormationPreview, transitionCloseFormationPreview } from '../game/close-battle-formation.js'
 
@@ -503,6 +504,19 @@ export class FieldBattleScene{
       this.updateDuelPreparation(button)
       return
     }
+    if(state.duelContact&&Number.isInteger(state.outcomeReviewIndex)){
+      if(button==='B'){
+        const {outcomeReviewIndex,...rest}=state
+        this.closeSquads=rest
+        this.app.audio.cancel()
+      }else if(['LEFT','RIGHT','UP','DOWN'].includes(button)){
+        const count=FIELD_DUEL_OUTCOME_REASONS.length
+        const index=(state.outcomeReviewIndex+count+(['LEFT','UP'].includes(button)?-1:1))%count
+        this.closeSquads={...state,outcomeReviewIndex:index}
+        this.app.audio.move()
+      }
+      return
+    }
     if(state.duelContact&&state.withdrawalDraft){
       if(button==='B'){
         this.closeSquads={...state,withdrawalDraft:false,withdrawalSide:null}
@@ -524,6 +538,11 @@ export class FieldBattleScene{
     if(button==='B'){this.closeSquads=null;this.closeTargetDraft=null;this.closeDefenseDraft=null;this.duelPrep=null;this.app.audio.cancel();return}
     if(state.retreatComplete)return
     if(state.duelContact){
+      if(button==='UP'||button==='DOWN'){
+        this.closeSquads={...state,outcomeReviewIndex:button==='UP'?FIELD_DUEL_OUTCOME_REASONS.length-1:0}
+        this.app.audio.confirm()
+        return
+      }
       if(button==='A'){
         this.closeSquads={...state,withdrawalDraft:true,withdrawalSide:'attacker'}
         this.app.audio.confirm()
@@ -676,8 +695,31 @@ export class FieldBattleScene{
     }
   }
 
+  drawDuelOutcomeReview(){
+    const r=this.app.r,state=this.closeSquads
+    const outcome=fieldDuelOutcomePreview(this.conflict,state.duelContact,
+      FIELD_DUEL_OUTCOME_REASONS[state.outcomeReviewIndex])
+    r.panel(20,20,280,181,'#050505','#9b6514')
+    r.text('一騎討戰果・假設演練',160,30,10,'#efd27d','center')
+    r.text(state.duelContact.attackerName+' ／ '+state.duelContact.defenderName,160,48,8,COLORS.cyan,'center')
+    if(outcome){
+      const role=outcome.role==='army-commander'?'總大將':outcome.role==='unit-commander'?'部隊大將':'身份未知'
+      const side=outcome.side==='attacker'?'我方':'敵方'
+      r.text(side+' '+outcome.officerName+'・'+role,160,67,8,COLORS.cyan,'center')
+      r.text(outcome.label,160,85,8,'#efd27d','center')
+      r.text('部隊：'+(outcome.unitOutcome==='defeated'?'戰敗':outcome.unitOutcome==='retreating'?'退卻':'未判定'),160,103,8,'#ddd0ad','center')
+      r.text('全軍：'+(outcome.armyOutcome==='defeated'?'戰敗':outcome.armyOutcome==='officers-captured'?'武將被俘':outcome.role===null?'身份未明・不推定':'不推定'),160,120,8,'#ddd0ad','center')
+      r.text('士氣：'+(outcome.moraleEffect==='decrease'?'下降・數值未知':'未判定'),160,137,8,'#ddd0ad','center')
+    }else r.text('接戰資料已失效',160,100,9,'#ddd0ad','center')
+    r.text('方向鍵切換假設結果　B 返回',160,163,7,COLORS.cyan,'center')
+    r.text('唯讀・不執行傷亡、俘虜或戰役結算',160,184,6.5,'#a99d82','center')
+  }
+
   drawCloseSquads(){
     if(this.duelPrep){this.drawDuelPreparation();return}
+    if(this.closeSquads.duelContact&&Number.isInteger(this.closeSquads.outcomeReviewIndex)){
+      this.drawDuelOutcomeReview();return
+    }
     if(this.closeTargetDraft&&!this.closeSquads.duelContact){this.drawCloseTargetDraft();return}
     const r=this.app.r,state=this.closeSquads
     r.panel(20,20,280,181,'#050505','#9b6514')
@@ -718,7 +760,7 @@ export class FieldBattleScene{
     if(state.duelContact){
       r.text('武將接觸・一騎討預備',160,146,9,COLORS.cyan,'center')
       r.text(state.duelContact.attackerName+' ／ '+state.duelContact.defenderName,160,161,8,'#efd27d','center')
-      r.text('武器資料未校準・演練暫停',160,174,7,'#a99d82','center')
+      r.text('↑↓ 假設戰果・演練暫停',160,174,7,'#a99d82','center')
       r.text('A 假設退卻　C 武器預覽　B 返回',160,188,6,'#a99d82','center')
       return
     }

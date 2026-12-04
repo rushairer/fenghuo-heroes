@@ -81,7 +81,8 @@ export function duelOutcomeProjection(reason,role=null){
         officerFate:'death',unitOutcome:'defeated',armyOutcome:role==='army-commander'?'defeated':null,
         label:'體力耗盡・武將死亡'})
     case 'surrender':
-      return Object.freeze({...base,side:'attacker',officerFate:'captured',
+    case 'enemy-surrender':
+      return Object.freeze({...base,side:reason==='surrender'?'attacker':'defender',officerFate:'captured',
         armyOutcome:role==='army-commander'?'officers-captured':null,label:'投降・武將成為俘虜'})
     case 'retreat':
     case 'enemy-retreat':
