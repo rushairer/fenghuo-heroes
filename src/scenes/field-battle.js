@@ -587,10 +587,10 @@ export class FieldBattleScene{
   }
 
   drawDuelPreparation(){
-    const r=this.app.r,{review,index,selected,phase,modeIndex,mode}=this.duelPrep
+    const r=this.app.r,{review,index,selected,phase,modeIndex,mode,enemyIndex,enemySelected}=this.duelPrep
     const options=review.attacker.weapons
     r.panel(20,20,280,181,'#050505','#9b6514')
-    r.text(phase==='weapon'?'一騎討・武器選擇預覽':'一騎討・操作方式預覽',160,29,10,'#efd27d','center')
+    r.text(phase==='weapon'?'一騎討・武器選擇預覽':phase==='enemy-weapon'?'一騎討・敵將武器演練':'一騎討・操作方式預覽',160,29,10,'#efd27d','center')
     r.text(review.attacker.name+' ／ '+review.defender.name,160,44,8,COLORS.cyan,'center')
     const enemy=review.defender.weapons
     r.text('敵將武器：'+(enemy===null?'未知':enemy.length+' 項已記錄'),160,59,7,'#ddd0ad','center')
@@ -607,6 +607,15 @@ export class FieldBattleScene{
       }
       r.text('武器效果及雙方體力尚未校準',160,165,7,'#a99d82','center')
       r.text('B 返回接觸・不改寫存檔',160,184,6.5,'#a99d82','center')
+    }else if(phase==='enemy-weapon'){
+      const start=Math.max(0,Math.min(enemy.length-5,enemyIndex-2))
+      enemy.slice(start,start+5).forEach((label,i)=>{
+        const active=start+i===enemyIndex
+        r.text((active?'▶ ':'　')+label,40,75+i*13,8,active?COLORS.cyan:'#ddd0ad')
+      })
+      r.text('↑↓ 選擇　C 確認假設武器',160,146,7,COLORS.cyan,'center')
+      r.text('非敵將 AI 決策・不改寫存檔',160,165,7,'#a99d82','center')
+      r.text('B 取消選擇',160,184,6.5,'#a99d82','center')
     }else if(phase==='mode'){
       r.text('武器：'+selected,160,77,8,'#ddd0ad','center')
       DUEL_MODES.forEach((item,i)=>r.text((i===modeIndex?'▶ ':'　')+item.label,160,101+i*19,9,
@@ -625,7 +634,9 @@ export class FieldBattleScene{
         'officer-stamina-unverified':'武將體力未校準',
         'duel-effects-unverified':'一騎討效果及戰果未校準',
       }
-      blockers.forEach((id,i)=>r.text(labels[id],160,98+i*15,7,'#ddd0ad','center'))
+      r.text('敵將假設武器：'+(enemySelected??'未選擇'),160,90,7,'#ddd0ad','center')
+      blockers.forEach((id,i)=>r.text(labels[id],160,104+i*12,7,'#ddd0ad','center'))
+      if(enemy?.length)r.text('A 選擇敵將假設武器',160,165,7,COLORS.cyan,'center')
       r.text('尚不能開始戰鬥　B 返回操作方式',160,184,6.5,'#a99d82','center')
     }
   }
