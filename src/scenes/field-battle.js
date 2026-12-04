@@ -66,6 +66,8 @@ export class FieldBattleScene{
     this.contactPair=null
     this.contactFormation=null
     this.closeSquads=null
+    this.closeDefenseDraft=null
+    this.closeTargetDraft=null
     this.duelChallenge=null
     this.duelPrep=null
     this.closeActorIndex=0
@@ -322,7 +324,7 @@ export class FieldBattleScene{
   updateContactPreview(button){
     const pairs=this.contactPairs()
     if(!pairs.length||this.runtime.ordersClosed||this.runtime.carryoverPending){
-      this.window=null;this.contactPair=null;this.contactFormation=null;this.closeSquads=null;this.closeDefenseDraft=null;this.duelChallenge=null;this.duelPrep=null
+      this.window=null;this.contactPair=null;this.contactFormation=null;this.closeSquads=null;this.closeDefenseDraft=null;this.closeTargetDraft=null;this.duelChallenge=null;this.duelPrep=null
       return
     }
     if(this.duelChallenge){
@@ -339,7 +341,7 @@ export class FieldBattleScene{
       const active=pairs.some(pair=>pair.attackerName===this.contactPair?.attackerName&&
         pair.defenderName===this.contactPair?.defenderName)
       if(!active||this.contactFormation.speed!==this.runtime.speed){
-        this.contactFormation=null;this.contactPair=null;this.closeSquads=null;this.closeDefenseDraft=null;this.duelPrep=null;return
+        this.contactFormation=null;this.contactPair=null;this.closeSquads=null;this.closeDefenseDraft=null;this.closeTargetDraft=null;this.duelPrep=null;return
       }
       if(this.closeSquads){
         this.updateCloseSquads(button)
