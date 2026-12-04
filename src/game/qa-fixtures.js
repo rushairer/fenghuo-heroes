@@ -22,6 +22,7 @@ export const BATTLE_VISUAL_QA_STATES = Object.freeze([
   'field-battle-formation-review',
   'field-battle-active',
   'field-battle-move',
+  'field-battle-duel',
   'siege-speed',
   'siege-formation',
   'siege-formation-review',
@@ -107,6 +108,10 @@ export function prepareVisualQaStore(store, qaState) {
       status:'engaged',
       qaFixture:true,
     }
+    if(qaState==='field-battle-duel'){
+      army.officerNames=['測試我將']
+      enemy.officerNames=['測試敵將']
+    }
     armies.push(enemy)
     army.status='engaged'
     store.pendingConflict={
@@ -119,7 +124,7 @@ export function prepareVisualQaStore(store, qaState) {
       attackerTroops:army.troops,
       defenderTroops:enemy.troops,
       attackerOfficers:[...(army.officerNames??[])],
-      defenderOfficers:[],
+      defenderOfficers:[...enemy.officerNames],
       qaFixture:true,
     }
     return true

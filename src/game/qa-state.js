@@ -1,6 +1,6 @@
 import { ensureMarchState } from './march.js'
 import { CLOSE_FORMATION_QA } from './close-battle-formation.js'
-import { initialFormationDraft } from './battle-formation.js'
+import { initialFormationDraft, normalizeFormationPlan } from './battle-formation.js'
 import { OBSERVED_BATTLE_SEGMENT_DAYS } from './battle-time-parity.js'
 import { initialFieldMoveDraft, transitionFieldMoveDraft } from './field-battle-move.js'
 import { officerStatusProjection } from './officer-roster.js'
@@ -147,6 +147,21 @@ export function applyVisualQaState(app, qaState) {
       scene.runtime.formationDraft=qaState==='field-battle-formation-review'
         ?{...draft,phase:'review'}:draft
       scene.window=null
+    }else if(qaState==='field-battle-duel'){
+      const a=scene.conflict.attackerOfficers[0],b=scene.conflict.defenderOfficers[0]
+      if(!a||!b)return false
+      scene.runtime.formationPlan=normalizeFormationPlan(scene.conflict,{rows:[{officerName:a,infantry:1,cavalry:0,archers:0}]})
+      scene.runtime.tacticalPreview={status:'engineering-preview',units:[
+        {side:'attacker',officerName:a,position:{x:80,y:96},target:null},
+        {side:'defender',officerName:b,position:{x:88,y:96},target:null},
+      ]}
+      scene.window=null
+      if(!scene.openContactPreview())return false
+      for(let i=0;i<3;i++)scene.updateContactPreview('C')
+      if(!scene.closeSquads)return false
+      scene.updateCloseSquads('LEFT');scene.updateCloseSquads('C')
+      for(let i=0;i<15;i++)scene.updateCloseSquads('START')
+      return !!scene.closeSquads.duelContact
     }else if(qaState==='field-battle-move'){
       try{
         const draft=initialFieldMoveDraft(scene.conflict)

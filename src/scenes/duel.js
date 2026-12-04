@@ -242,7 +242,7 @@ export class DuelScene{
     const playerX=this.px-cameraX,enemyX=this.ex-cameraX
     drawDuelArena(r,{x:-cameraX,y:38,width:DUEL_VIEWPORT.worldWidth,height:152})
     r.panel(6,5,308,31,'#050505','#7c5014',smallPanel)
-    r.text(`${this.app.store.mapProfile?.cityById?.[this.c?.target]?.name??''} · 一騎討ち`,160,9,10,'#f1d477','center','top',SERIF,'700')
+    r.text((this.c?.qaFieldPair?this.c.qaFieldPair.attackerName+' ／ '+this.c.qaFieldPair.defenderName+'・QA':`${this.app.store.mapProfile?.cityById?.[this.c?.target]?.name??''} · 一騎討ち`),160,9,10,'#f1d477','center','top',SERIF,'700')
     const heights={high:'上',middle:'中',low:'下'}
     r.text(`我方 ${String(this.php).padStart(3)}　敵方 ${String(this.ehp).padStart(3)}`+(this.c?.qaFixture===true?`　防 ${heights[this.guardStance]??'—'}　敵預備 ${heights[duelQaEnemyStance(this.enemyAttackIndex)]}　R敵退${this.enemyRetreatLock>0?'鎖':''}`:''),160,24,6.5,'#e8dec4','center')
     const af=FACTION_BY_ID[this.c?.attacker],df=FACTION_BY_ID[this.c?.defender]
@@ -290,6 +290,7 @@ export class DuelScene{
     r.fillRect(0,190,320,34,'rgba(10,8,6,.82)')
     r.text(this.autoMode&&!this.modeSelect?'自動一騎討ち中　A 命令':'←→ 移動　B 攻擊／C 防禦＋↑↓ 段位　A 命令',160,197,6.2,'#eadbb9','center')
     if(this.message)r.text(this.message,160,211,6.5,this.enemyRage>0?'#ff9d72':'#cfc19f','center')
+    else if(this.c?.qaFieldPair)r.text('QA 模擬・非原版數值',160,211,6.5,'#cfc19f','center')
     if(this.commandOpen){r.panel(108,61,104,88,'#000','#a96e16',smallPanel);r.text('命令',160,69,9,'#f0d57f','center');DUEL_COMMANDS.forEach((cmd,i)=>r.text(`${i===this.commandIndex?'▶':'　'}${cmd}`,126,88+i*14,8,i===this.commandIndex?COLORS.cyan:'#ddd0ad'))}
     if(this.weaponSelect)this.drawWeaponSelect()
     else if(this.modeSelect)this.drawModeSelect()

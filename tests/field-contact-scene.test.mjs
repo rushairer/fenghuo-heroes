@@ -449,3 +449,78 @@ test('named outcome review stays frozen, uses hypothetical commander roles and c
   assert.equal(scene.contactPair,null)
   assert.equal(saveCount(),0)
 })
+
+function frozenQaDuel(){
+  const h=fixture()
+  h.scene.app.qa='field-battle-duel'
+  h.conflict.qaFixture=true
+  h.conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  h.scene.runtime=h.conflict.runtime
+  h.press('Enter');h.press('ArrowDown');h.press('c');h.press('c');h.press('c')
+  h.press('ArrowLeft');h.press('c')
+  for(let i=0;i<15;i++)h.press('Enter')
+  return h
+}
+function duelInput(scene,keys=[],dt=0){
+  const queued=[...keys]
+  scene.update(dt,{consume:()=>queued.shift(),isDown:()=>false})
+}
+test('dedicated QA duel cancellation and real simulated withdrawal return to the same close combat',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  const before=structuredClone(conflict),frozen=scene.closeSquads
+  press('Enter')
+  assert.ok(scene.localDuel)
+  assert.notEqual(scene.localDuel.scene.c,conflict)
+  press('x')
+  assert.equal(scene.localDuel,null)
+  assert.equal(scene.closeSquads,frozen)
+  press('Enter');press('c');press('c')
+  assert.equal(scene.localDuel.scene.weaponSelect,false)
+  assert.equal(scene.localDuel.scene.modeSelect,false)
+  press('z');press('ArrowUp');press('c')
+  assert.equal(scene.localDuel.scene.resultReason,'retreat')
+  duelInput(scene,[],1000)
+  assert.equal(scene.localDuel,null)
+  assert.equal(scene.closeSquads.duelWithdrawal.side,'attacker')
+  assert.equal(scene.closeSquads.qaDuelReason,'retreat')
+  assert.equal(scene.closeSquads.ticks,frozen.ticks)
+  for(let i=0;i<7;i++)press('Enter')
+  assert.equal(scene.closeSquads.retreatComplete,true)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
+test('QA opponent retreat and surrender use the actual simulated reason, not a selected hypothesis',()=>{
+  for(const reason of ['enemy-retreat','surrender']){
+    const {scene,conflict,press,saveCount}=frozenQaDuel()
+    const before=structuredClone(conflict)
+    press('Enter');press('c');press('ArrowDown');press('c')
+    assert.equal(scene.localDuel.scene.autoMode,true)
+    if(reason==='enemy-retreat')duelInput(scene,['r'])
+    else{press('z');press('ArrowUp');press('ArrowUp');press('c')}
+    assert.equal(scene.localDuel.scene.resultReason,reason)
+    duelInput(scene,[],1000)
+    assert.equal(scene.localDuel,null)
+    assert.equal(scene.closeSquads.qaDuelReason,reason)
+    if(reason==='enemy-retreat')assert.equal(scene.closeSquads.duelWithdrawal.side,'defender')
+    else{
+      const result=scene.closeSquads
+      press('ArrowDown');press('Enter');assert.equal(scene.closeSquads,result)
+      press('x');assert.equal(scene.closeSquads.qaDuelReason,undefined)
+    }
+    assert.deepEqual(conflict,before)
+    assert.equal(saveCount(),0)
+  }
+})
+test('QA duel launch is gated by both fixture and route; stale field contact drops the nested session',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  scene.app.qa=null;press('Enter');assert.equal(scene.localDuel,null)
+  scene.app.qa='field-battle-duel';delete conflict.qaFixture
+  press('Enter');assert.equal(scene.localDuel,null)
+  conflict.qaFixture=true
+  press('Enter');assert.ok(scene.localDuel)
+  conflict.runtime.tacticalPreview.units[2].position={x:160,y:104}
+  press('c')
+  assert.equal(scene.localDuel,null)
+  assert.equal(scene.closeSquads,null)
+  assert.equal(saveCount(),0)
+})
