@@ -278,3 +278,27 @@ test('challenge fails closed when selected contact disappears and fast refusal r
   assert.equal(scene.duelPrep,null)
   assert.equal(saveCount(),0)
 })
+
+
+test('close retreat command gates initial selection and returns from commander exit without settlement',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  scene.runtime=conflict.runtime
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('c');press('c')
+  for(let i=0;i<3;i++)press('ArrowLeft')
+  press('c')
+  assert.equal(scene.closeSquads.actors[0].order,'hold')
+  press('Enter');press('c')
+  assert.equal(scene.closeSquads.actors[0].order,'retreat')
+  for(let i=0;i<7;i++)press('Enter')
+  assert.equal(scene.closeSquads.retreatComplete,true)
+  const stopped=scene.closeSquads
+  press('Enter');press('z');press('c')
+  assert.equal(scene.closeSquads,stopped)
+  press('x')
+  assert.equal(scene.closeSquads,null)
+  assert.equal(scene.contactFormation.phase,'confirmed')
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
