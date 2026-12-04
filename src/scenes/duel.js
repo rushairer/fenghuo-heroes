@@ -3,7 +3,7 @@ import { drawDuelWeaponContact } from '../game/duel-contact-art.js'
 import { COLORS, SERIF } from '../game/constants.js'
 import { drawDuelSpacingCue } from '../game/duel-spacing-art.js'
 import { FACTION_BY_ID } from '../game/data.js'
-import { DUEL_COMMANDS, DUEL_MODES, DUEL_VIEWPORT, duelWeaponOptions, autoDuelIntent, cycleDuelMode, duelCameraX, duelStartingPositions, duelDirectionalStance, duelGuardMatches, duelQaEnemyStance } from '../game/duel-parity.js'
+import { DUEL_COMMANDS, DUEL_MODES, DUEL_VIEWPORT, duelWeaponOptions, autoDuelIntent, cycleDuelMode, duelCameraX, duelStartingPositions, duelDirectionalStance, duelGuardMatches, duelQaEnemyStance, duelOutcomeProjection } from '../game/duel-parity.js'
 import { mdButton } from '../game/input.js'
 
 export class DuelScene{
@@ -14,7 +14,7 @@ export class DuelScene{
     const start=duelStartingPositions()
     this.px=start.playerX;this.ex=start.enemyX;this.php=100;this.ehp=100
     this.attackCd=0;this.enemyCd=0;this.guard=false;this.guardStance=null;this.enemyAttackIndex=0
-    this.result=null;this.resultReason=null;this.timer=0;this.returnIssued=false;this.commandOpen=false;this.commandIndex=0
+    this.result=null;this.resultReason=null;this.outcomeProjection=null;this.timer=0;this.returnIssued=false;this.commandOpen=false;this.commandIndex=0
     this.message='';this.enemyRage=0;this.hitFlash=0;this.hitSide=null
     this.weaponOptions=duelWeaponOptions(this.c)
     this.weaponSelect=true;this.weaponIndex=0;this.selectedWeapon=null
@@ -204,6 +204,8 @@ export class DuelScene{
     if(this.result)return
     this.result=win?'勝':'敗'
     this.resultReason=reason
+    // QA has no verified commander role; never infer a campaign-wide result.
+    this.outcomeProjection=duelOutcomeProjection(reason)
     this.message={
       'enemy-defeated':'敵將體力耗盡。',
       'player-defeated':'我將體力耗盡。',
@@ -273,9 +275,11 @@ export class DuelScene{
     if(this.weaponSelect)this.drawWeaponSelect()
     else if(this.modeSelect)this.drawModeSelect()
     if(this.result){
-      r.shadowText(this.result,160,102,34,this.result==='勝'?'#ffe36a':'#da6558','center','middle')
-      r.panel(86,126,148,16,'#050505','#7c5014',smallPanel)
-      r.text('測試結果 · 不變更戰略狀態',160,134,6.5,'#e8dec4','center','middle')
+      const resultLabel=this.resultReason==='retreat'?'退卻':this.resultReason==='surrender'?'投降':this.result
+      r.shadowText(resultLabel,160,102,34,this.result==='勝'?'#ffe36a':'#da6558','center','middle')
+      r.panel(56,126,208,28,'#050505','#7c5014',smallPanel)
+      if(this.outcomeProjection)r.text('原版規則：'+this.outcomeProjection.label,160,134,6.5,'#e8dec4','center','middle')
+      r.text('測試結果 · 不變更戰略狀態',160,146,6.5,'#e8dec4','center','middle')
     }
     r.scanlines(.018)
   }
