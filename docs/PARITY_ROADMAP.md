@@ -612,3 +612,18 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] Align manual A command opening with the auto-mode pause: preflight the manual input queue before movement, guard, cooldown, rage or hit updates. If A opens the window, discard earlier combat keys in that frame and keep later menu keys queued. End both manual and auto QA combat after a lethal player strike before enemy movement or retaliation. Regression cases cover held input, paused clocks, cancellation/resumption, terminal strikes and unchanged conflict state.
 - [ ] Original simultaneous-hit ordering and command-window clock behavior remain unmeasured; the above is a QA consistency convention only. No new source evidence, combat parameters, strategic settlement or canonical activation changes.
+
+
+### Isolated duel QA command outcomes and queue continuity (2026-12-04)
+
+- [x] Preserve distinct local terminal reasons and messages for persuasion,
+  surrender, retreat and ordinary HP depletion; retain the non-settlement
+  notice on the result overlay. Failed persuasion and taunt remain nonterminal.
+  Align automatic input preflight with manual mode so A pauses immediately even
+  behind discarded combat keys, and retain subsequent menu input. Return once
+  after the existing QA result delay. Cover terminal and nonterminal commands,
+  lethal queued-input regression and immutable conflict state.
+- [ ] Actual Chinese-edition success probabilities, rage behavior,
+  surrender/capture/retreat consequences and return to named field combat remain
+  uncalibrated. Result labels, QA win/loss mapping, input precedence and delay
+  are engineering conventions. No campaign outcome or canonical activation changes.
