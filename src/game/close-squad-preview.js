@@ -4,9 +4,16 @@ import { BATTLE_SQUAD_TYPES, normalizeFormationPlan } from './battle-formation.j
 // One actor represents each planned squad; its actual soldier count is unknown.
 export const CLOSE_SQUAD_ORDERS=Object.freeze([
   {id:'hold',label:'待機'}, {id:'left',label:'←'}, {id:'right',label:'→'},
-  {id:'up',label:'↑'}, {id:'down',label:'↓'}, {id:'target',label:'指定敵隊'}, {id:'approach',label:'向敵將'},
+  {id:'up',label:'↑'}, {id:'down',label:'↓'}, {id:'retreat',label:'退卻'}, {id:'target',label:'指定敵隊'}, {id:'approach',label:'向敵將'},
 ].map(Object.freeze))
+// JP manual p.33 documents delayed retreat and commander exit as the unit
+// retreat boundary. One rehearsal step and the lower edge are provisional,
+// not original clock or deployment measurements.
+export const CLOSE_RETREAT_PREVIEW_DELAY=1
 const limits={x:20,y:12}
+export function closeRetreatAvailable(state){
+  return !!state&&!state.duelContact&&!state.retreatComplete&&state.ticks>=CLOSE_RETREAT_PREVIEW_DELAY
+}
 const enemy={x:17,y:6}
 const clamp=(value,max)=>Math.max(0,Math.min(max,value))
 
@@ -47,8 +54,9 @@ export function closeSquadTargets(state){
 }
 
 export function orderCloseSquadPreview(state,actorId,order,targetId=null){
-  if(!state||state.duelContact||!CLOSE_SQUAD_ORDERS.some(row=>row.id===order)||
-    !state.actors.some(actor=>actor.id===actorId))return state
+  if(!state||state.duelContact||state.retreatComplete||!CLOSE_SQUAD_ORDERS.some(row=>row.id===order)||
+    !state.actors.some(actor=>actor.id===actorId&&!actor.exited))return state
+  if(order==='retreat'&&!closeRetreatAvailable(state))return state
   if(order==='target'&&!closeSquadTargets(state).some(target=>target.id===targetId))return state
   return {...state,actors:state.actors.map(actor=>{
     if(actor.id!==actorId)return actor
@@ -60,7 +68,7 @@ export function orderCloseSquadPreview(state,actorId,order,targetId=null){
 // Optional deterministic opponent behavior for rehearsal only. It is not
 // a claim about original enemy AI; only explicitly configured squads move.
 export function setCloseEnemyOrder(state,order){
-  if(!state||state.duelContact||!['hold','approach'].includes(order)||
+  if(!state||state.duelContact||state.retreatComplete||!['hold','approach'].includes(order)||
     (state.enemyOrder??'hold')===order)return state
   return {...state,enemyOrder:order}
 }
@@ -81,7 +89,7 @@ function squadContacts(before,actors,enemy,enemySquads){
   for(let i=0;i<actors.length;i++){
     for(let j=0;j<enemies.length;j++){
       const a=actors[i],b=enemies[j]
-      if(a.type==='officer'&&b.type==='officer')continue
+      if(a.exited||(a.type==='officer'&&b.type==='officer'))continue
       if(touches(a,b,before.actors[i],previousEnemies[j]))
         contacts.push({attackerId:a.id,defenderId:b.id})
     }
@@ -90,9 +98,14 @@ function squadContacts(before,actors,enemy,enemySquads){
 }
 
 export function advanceCloseSquadPreview(state){
-  if(!state||state.duelContact)return state
+  if(!state||state.duelContact||state.retreatComplete)return state
   const actors=state.actors.map(actor=>{
+    if(actor.exited)return actor
     let {x,y}=actor
+    if(actor.order==='retreat'){
+      if(!closeRetreatAvailable(state))return actor
+      return y>=limits.y?{...actor,exited:true}:{...actor,y:y+1}
+    }
     if(actor.order==='left')x--
     if(actor.order==='right')x++
     if(actor.order==='up')y--
@@ -111,11 +124,12 @@ export function advanceCloseSquadPreview(state){
     ?{...state.enemy,...approach(state.enemy,priorCommander)}:state.enemy
   // An overlap OR exchanged adjacent cells is contact in this discrete
   // rehearsal. The latter prevents simultaneous movement tunneling.
+  const retreatComplete=commander?.exited===true
   const exchanged=commander&&priorCommander&&sameCell(commander,state.enemy)&&sameCell(enemy,priorCommander)
-  const duelContact=commander&&(sameCell(commander,enemy)||exchanged)
+  const duelContact=commander&&!retreatComplete&&(sameCell(commander,enemy)||exchanged)
     ?{attackerName:commander.label,defenderName:enemy.officerName}:null
   const enemySquads=state.enemySquads?.map(squad=>state.enemyOrder==='approach'&&priorCommander
     ?{...squad,...approach(squad,priorCommander)}:squad)??null
-  return {...state,ticks:state.ticks+1,actors,enemy,enemySquads,duelContact,
+  return {...state,ticks:state.ticks+1,actors,enemy,enemySquads,duelContact,retreatComplete,
     squadContacts:squadContacts(state,actors,enemy,enemySquads)}
 }
