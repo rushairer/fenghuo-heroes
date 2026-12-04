@@ -363,3 +363,69 @@ test('QA duel records qualitative outcomes locally without inferring a commander
   assert.equal(scene.outcomeProjection,outcome)
   assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
 })
+
+
+test('taunt prevents explicit opposing retreat until active combat time expires in both QA modes',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  for(const autoMode of [false,true]){
+    const conflict=Object.freeze({kind:'siege',qaFixture:true})
+    const calls=[]
+    const scene=new DuelScene({store:{pendingConflict:conflict},go:name=>calls.push(name),
+      audio:{confirm(){},cancel(){},alert(){},move(){}}})
+    scene.weaponSelect=false;scene.modeSelect=false;scene.autoMode=autoMode
+    const tick=(dt,...keys)=>scene.update(dt,{consume:()=>keys.shift()??null,isDown:()=>false})
+    tick(16,'z');tick(16,'ArrowDown');tick(16,'c')
+    assert.equal(scene.enemyRetreatLock,2600)
+    assert.equal(scene.enemyRage,2600)
+    tick(500,'r')
+    assert.equal(scene.result,null)
+    assert.equal(scene.enemyRetreatLock,2600)
+    assert.match(scene.message,/不能退卻/)
+    tick(500,'r','z')
+    assert.equal(scene.commandOpen,true)
+    tick(3000)
+    assert.equal(scene.enemyRetreatLock,2600)
+    tick(16,'x')
+    // Keep the fighters apart during this deterministic clock check.
+    tick(2599)
+    assert.equal(scene.enemyRetreatLock,1)
+    tick(1)
+    assert.equal(scene.enemyRetreatLock,0)
+    const health=[scene.php,scene.ehp]
+    tick(16,'R')
+    assert.equal(scene.resultReason,'enemy-retreat')
+    assert.equal(scene.outcomeProjection.side,'defender')
+    assert.equal(scene.outcomeProjection.unitOutcome,'retreating')
+    assert.equal(scene.outcomeProjection.moraleEffect,'decrease')
+    assert.equal(scene.outcomeProjection.armyOutcome,null)
+    assert.equal(scene.outcomeProjection.applied,false)
+    assert.deepEqual([scene.php,scene.ehp],health)
+    tick(951);tick(1000)
+    assert.deepEqual(calls,['siege'])
+    assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
+  }
+})
+
+test('failed persuasion is not a taunt retreat lock and opposing retreat remains QA-only',async()=>{
+  const {DuelScene}=await import('../src/scenes/duel.js')
+  const conflict={kind:'siege',qaFixture:true}
+  const scene=new DuelScene({store:{pendingConflict:conflict},audio:{confirm(){}}})
+  assert.equal(scene.requestEnemyRetreat(),false)
+  scene.weaponSelect=false;scene.modeSelect=false
+  scene.commandOpen=true;scene.commandIndex=0
+  assert.equal(scene.requestEnemyRetreat(),false)
+  scene.executeCommand()
+  assert.equal(scene.enemyRage,2200)
+  assert.equal(scene.enemyRetreatLock,0)
+  assert.equal(scene.requestEnemyRetreat(),true)
+  assert.equal(scene.resultReason,'enemy-retreat')
+  assert.equal(scene.requestEnemyRetreat(),false)
+  const nonqa=new DuelScene({store:{pendingConflict:{kind:'siege'}},audio:{}})
+  nonqa.weaponSelect=false;nonqa.modeSelect=false
+  assert.equal(nonqa.requestEnemyRetreat(),false)
+  assert.equal(nonqa.result,null)
+  const outcome=duelOutcomeProjection('enemy-retreat','army-commander')
+  assert.equal(outcome.side,'defender')
+  assert.equal(outcome.armyOutcome,null)
+  assert.equal(outcome.returnToUnitCombat,true)
+})
