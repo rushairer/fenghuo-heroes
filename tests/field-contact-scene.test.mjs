@@ -302,3 +302,35 @@ test('close retreat command gates initial selection and returns from commander e
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
+
+
+test('named commander contact supports reversible hypothetical withdrawal and returns to local unit combat',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  scene.runtime=conflict.runtime
+  const before=structuredClone(conflict)
+  press('Enter');press('ArrowDown');press('c');press('c');press('c')
+  press('ArrowLeft');press('c')
+  for(let i=0;i<15;i++)press('Enter')
+  assert.deepEqual(scene.closeSquads.duelContact,{attackerName:'A',defenderName:'C'})
+  const ticks=scene.closeSquads.ticks
+  press('z');assert.equal(scene.closeSquads.withdrawalDraft,true)
+  press('x');assert.equal(scene.closeSquads.withdrawalDraft,false)
+  assert.equal(scene.closeSquads.ticks,ticks)
+  assert.equal(scene.closeSquads.duelWithdrawal,undefined)
+  press('z');press('c')
+  assert.equal(scene.closeSquads.duelContact,null)
+  assert.equal(scene.closeSquads.duelWithdrawal.applied,false)
+  assert.equal(scene.duelPrep,null)
+  const retreat=scene.closeSquads
+  press('z');press('c');press('ArrowLeft')
+  assert.equal(scene.closeSquads,retreat)
+  for(let i=0;i<7;i++)press('Enter')
+  assert.equal(scene.closeSquads.retreatComplete,true)
+  assert.equal(scene.closeSquads.duelContact,null)
+  press('x')
+  assert.equal(scene.closeSquads,null)
+  assert.equal(scene.contactFormation.phase,'confirmed')
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
