@@ -38,7 +38,7 @@ import {
 } from '../game/field-battle-move.js'
 
 import { tacticalPreviewContacts, tacticalPreviewContactPairs, normalizeTacticalPreview } from '../game/field-tactical-preview.js'
-import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeSquadTargets, closeRetreatAvailable } from '../game/close-squad-preview.js'
+import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeSquadTargets, closeRetreatAvailable, resumeCloseSquadAfterDuelWithdrawal } from '../game/close-squad-preview.js'
 import { DUEL_MODES } from '../game/duel-parity.js'
 import { initialDuelPreparationPreview, transitionDuelPreparationPreview, duelPreparationBlockers } from '../game/duel-preparation-preview.js'
 import { CLOSE_FORMATION_COUNT, initialCloseFormationPreview, transitionCloseFormationPreview } from '../game/close-battle-formation.js'
@@ -499,14 +499,40 @@ export class FieldBattleScene{
       this.updateDuelPreparation(button)
       return
     }
+    if(state.duelContact&&state.withdrawalDraft){
+      if(button==='B'){
+        this.closeSquads={...state,withdrawalDraft:false}
+        this.app.audio.cancel()
+      }else if(button==='C'){
+        const next=resumeCloseSquadAfterDuelWithdrawal(state,this.contactPair)
+        if(next===state){this.app.audio.alert();return}
+        this.closeSquads=next
+        this.closeTargetDraft=null
+        this.closeOrderIndex=CLOSE_SQUAD_ORDERS.findIndex(o=>o.id==='retreat')
+        this.app.audio.confirm()
+      }
+      return
+    }
     if(this.closeTargetDraft&&!state.duelContact){this.updateCloseTargetDraft(button);return}
     if(button==='B'){this.closeSquads=null;this.closeTargetDraft=null;this.closeDefenseDraft=null;this.duelPrep=null;this.app.audio.cancel();return}
     if(state.retreatComplete)return
     if(state.duelContact){
+      if(button==='A'){
+        this.closeSquads={...state,withdrawalDraft:true}
+        this.app.audio.confirm()
+        return
+      }
       if(button==='C'){
         const review=fieldDuelPreparation(this.conflict,this.app.store,state.duelContact)
         if(!review){this.app.audio.alert();return}
         this.duelPrep=initialDuelPreparationPreview(review)
+        this.app.audio.confirm()
+      }
+      return
+    }
+    if(state.duelWithdrawal){
+      if(button==='START'){
+        this.closeSquads=advanceCloseSquadPreview(state)
         this.app.audio.confirm()
       }
       return
@@ -674,11 +700,24 @@ export class FieldBattleScene{
       r.text('B 返回接戰準備',160,188,7,'#a99d82','center')
       return
     }
+    if(state.duelContact&&state.withdrawalDraft){
+      r.text('假設我將單挑退卻？',160,146,9,COLORS.cyan,'center')
+      r.text('返回部隊戰並演練全隊退卻',160,161,8,'#efd27d','center')
+      r.text('士氣下降僅為定性規則・不改存檔',160,174,7,'#a99d82','center')
+      r.text('C 確認假設　B 取消',160,188,7,'#a99d82','center')
+      return
+    }
     if(state.duelContact){
       r.text('武將接觸・一騎討預備',160,146,9,COLORS.cyan,'center')
       r.text(state.duelContact.attackerName+' ／ '+state.duelContact.defenderName,160,161,8,'#efd27d','center')
       r.text('武器資料未校準・演練暫停',160,174,7,'#a99d82','center')
-      r.text('C 武器預覽　B 返回・不結算勝負',160,188,6,'#a99d82','center')
+      r.text('A 假設退卻　C 武器預覽　B 返回',160,188,6,'#a99d82','center')
+      return
+    }
+    if(state.duelWithdrawal){
+      r.text('假設單挑退卻・返回部隊戰',160,146,9,COLORS.cyan,'center')
+      r.text('士氣下降・數值未校準',160,161,8,'#efd27d','center')
+      r.text('START 退卻一步　B 返回',160,188,7,'#a99d82','center')
       return
     }
     r.text('命令：'+CLOSE_SQUAD_ORDERS[this.closeOrderIndex].label+'　敵將：'+
