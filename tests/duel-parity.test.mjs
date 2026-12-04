@@ -127,7 +127,7 @@ test('automatic duel drains non-command keys and B closes a menu without issuing
   scene.weaponSelect=false;scene.modeSelect=false;scene.autoMode=true
   const queue=['ArrowRight','x','z','ArrowDown','x']
   const tick=()=>scene.update(16,{consume:()=>queue.shift()??null,isDown:()=>false})
-  tick();tick();tick()
+  tick()
   assert.equal(scene.commandOpen,true)
   assert.deepEqual(queue,['ArrowDown','x'])
   tick();tick()
