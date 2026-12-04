@@ -15,7 +15,7 @@ export class DuelScene{
     this.px=start.playerX;this.ex=start.enemyX;this.php=100;this.ehp=100
     this.attackCd=0;this.enemyCd=0;this.guard=false;this.guardStance=null;this.enemyAttackIndex=0
     this.result=null;this.resultReason=null;this.outcomeProjection=null;this.timer=0;this.returnIssued=false;this.commandOpen=false;this.commandIndex=0
-    this.message='';this.enemyRage=0;this.hitFlash=0;this.hitSide=null
+    this.message='';this.enemyRage=0;this.enemyRetreatLock=0;this.hitFlash=0;this.hitSide=null
     this.weaponOptions=duelWeaponOptions(this.c)
     this.weaponSelect=true;this.weaponIndex=0;this.selectedWeapon=null
     this.modeSelect=false;this.modeIndex=0;this.autoMode=false;this.autoElapsed=0
@@ -31,9 +31,11 @@ export class DuelScene{
     if(this.autoMode&&this.updateAutoInput(input))return
     const manualKeys=this.autoMode?null:this.readManualInput(input)
     if(!this.autoMode&&manualKeys===null)return
+    if(manualKeys?.includes('QA_ENEMY_RETREAT')){this.requestEnemyRetreat();return}
     this.attackCd=Math.max(0,this.attackCd-dt)
     this.enemyCd=Math.max(0,this.enemyCd-dt)
     this.enemyRage=Math.max(0,this.enemyRage-dt)
+    this.enemyRetreatLock=Math.max(0,this.enemyRetreatLock-dt)
     this.hitFlash=Math.max(0,this.hitFlash-dt)
     if(this.hitFlash===0)this.hitSide=null
 
@@ -97,13 +99,16 @@ export class DuelScene{
   updateAutoInput(input){
     // Preflight the queued input just like manual mode. Ignore combat keys
     // before A, preserve menu keys after A, and do not advance combat this frame.
+    let retreat=false
     let key=input.consume()
     while(key){
       const b=mdButton(key)
       if(b==='HD')this.app.toggleHd()
       else if(b==='A'){this.openCommandMenu();return true}
+      else if(this.c?.qaFixture===true&&['r','R'].includes(key))retreat=true
       key=input.consume()
     }
+    if(retreat){this.requestEnemyRetreat();return true}
     return false
   }
 
@@ -129,7 +134,8 @@ export class DuelScene{
         // keys stay queued for the menu. This is a QA input convention.
         this.openCommandMenu()
         return null
-      }else keys.push(b)
+      }else if(this.c?.qaFixture===true&&['r','R'].includes(key))keys.push('QA_ENEMY_RETREAT')
+      else keys.push(b)
       key=input.consume()
     }
     return keys
@@ -187,6 +193,13 @@ export class DuelScene{
     if(d<reach){this.ehp=Math.max(0,this.ehp-damage);this.hitFlash=120;this.hitSide='enemy'}
   }
 
+  // Explicit QA request, not an inferred enemy AI decision or original key.
+  requestEnemyRetreat(){
+    if(this.c?.qaFixture!==true||this.result||this.weaponSelect||this.modeSelect||this.commandOpen)return false
+    if(this.enemyRetreatLock>0){this.message='敵將暫不能退卻（罵聲）';this.app.audio.alert();return false}
+    this.finish(true,'enemy-retreat');return true
+  }
+
   executeCommand(){
     const command=DUEL_COMMANDS[this.commandIndex]
     this.commandOpen=false;this.app.audio.confirm()
@@ -195,7 +208,12 @@ export class DuelScene{
       else{this.message='說得失敗！敵將被激怒。';this.enemyRage=2200}
       return
     }
-    if(command==='罵聲'){this.message='敵將大怒！動作加快。';this.enemyRage=2600;return}
+    if(command==='罵聲'){
+      this.message='敵將大怒！動作加快。';this.enemyRage=2600
+      // HK pp.36–37 / JP p.36: taunt temporarily prevents opponent retreat.
+      // Reuse the provisional QA rage duration; not an original timing value.
+      this.enemyRetreatLock=2600;return
+    }
     if(command==='投降'){this.finish(false,'surrender');return}
     this.finish(false,'retreat')
   }
@@ -212,6 +230,7 @@ export class DuelScene{
       persuaded:'說得成功！敵將停止戰鬥。',
       surrender:'我方投降。',
       retreat:'我方退卻。',
+      'enemy-retreat':'敵將退卻。',
     }[reason]??''
   }
 
@@ -225,7 +244,7 @@ export class DuelScene{
     r.panel(6,5,308,31,'#050505','#7c5014',smallPanel)
     r.text(`${this.app.store.mapProfile?.cityById?.[this.c?.target]?.name??''} · 一騎討ち`,160,9,10,'#f1d477','center','top',SERIF,'700')
     const heights={high:'上',middle:'中',low:'下'}
-    r.text(`我方 ${String(this.php).padStart(3)}　敵方 ${String(this.ehp).padStart(3)}`+(this.c?.qaFixture===true?`　防 ${heights[this.guardStance]??'—'}　敵預備 ${heights[duelQaEnemyStance(this.enemyAttackIndex)]}`:''),160,24,6.5,'#e8dec4','center')
+    r.text(`我方 ${String(this.php).padStart(3)}　敵方 ${String(this.ehp).padStart(3)}`+(this.c?.qaFixture===true?`　防 ${heights[this.guardStance]??'—'}　敵預備 ${heights[duelQaEnemyStance(this.enemyAttackIndex)]}　R敵退${this.enemyRetreatLock>0?'鎖':''}`:''),160,24,6.5,'#e8dec4','center')
     const af=FACTION_BY_ID[this.c?.attacker],df=FACTION_BY_ID[this.c?.defender]
     drawDuelSpacingCue(r,{leftX:playerX,rightX:enemyX,y:171})
     drawDuelFighter(r,{
@@ -275,7 +294,7 @@ export class DuelScene{
     if(this.weaponSelect)this.drawWeaponSelect()
     else if(this.modeSelect)this.drawModeSelect()
     if(this.result){
-      const resultLabel=this.resultReason==='retreat'?'退卻':this.resultReason==='surrender'?'投降':this.result
+      const resultLabel=this.resultReason==='enemy-retreat'?'敵退卻':this.resultReason==='retreat'?'退卻':this.resultReason==='surrender'?'投降':this.result
       r.shadowText(resultLabel,160,102,34,this.result==='勝'?'#ffe36a':'#da6558','center','middle')
       r.panel(56,126,208,28,'#050505','#7c5014',smallPanel)
       if(this.outcomeProjection)r.text('原版規則：'+this.outcomeProjection.label,160,134,6.5,'#e8dec4','center','middle')
