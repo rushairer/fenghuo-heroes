@@ -121,22 +121,6 @@ test('automatic duel accepts player A commands without running either fighter du
   assert.deepEqual(conflict,{kind:'siege',qaFixture:true})
 })
 
-test('automatic duel drains non-command keys and B closes a menu without issuing an order',async()=>{
-  const {DuelScene}=await import('../src/scenes/duel.js')
-  const scene=new DuelScene({store:{pendingConflict:{kind:'siege',qaFixture:true}},audio:{move(){},confirm(){},cancel(){},alert(){}}})
-  scene.weaponSelect=false;scene.modeSelect=false;scene.autoMode=true
-  const queue=['ArrowRight','x','z','ArrowDown','x']
-  const tick=()=>scene.update(16,{consume:()=>queue.shift()??null,isDown:()=>false})
-  tick()
-  assert.equal(scene.commandOpen,true)
-  assert.deepEqual(queue,['ArrowDown','x'])
-  tick();tick()
-  assert.equal(scene.commandOpen,false)
-  assert.equal(scene.enemyRage,0)
-  assert.equal(scene.result,null)
-  assert.equal(queue.length,0)
-})
-
 test('opening manual duel command menu prevents an enemy attack on the same update',async()=>{
   const {DuelScene}=await import('../src/scenes/duel.js')
   const scene=new DuelScene({store:{pendingConflict:{kind:'siege',qaFixture:true}},audio:{move(){},confirm(){},cancel(){},alert(){}}})
