@@ -84,7 +84,8 @@ export function duelOutcomeProjection(reason,role=null){
       return Object.freeze({...base,side:'attacker',officerFate:'captured',
         armyOutcome:role==='army-commander'?'officers-captured':null,label:'投降・武將成為俘虜'})
     case 'retreat':
-      return Object.freeze({...base,side:'attacker',unitOutcome:'retreating',
+    case 'enemy-retreat':
+      return Object.freeze({...base,side:reason==='retreat'?'attacker':'defender',unitOutcome:'retreating',
         moraleEffect:'decrease',returnToUnitCombat:true,label:'退卻・返回部隊戰・士氣下降'})
     case 'persuaded':
       // HK describes joining the other side, JP describes capture. Keep
