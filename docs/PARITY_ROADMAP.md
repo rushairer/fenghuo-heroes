@@ -627,3 +627,9 @@ Production named-roster composition now supports integer allocations including t
   surrender/capture/retreat consequences and return to named field combat remain
   uncalibrated. Result labels, QA win/loss mapping, input precedence and delay
   are engineering conventions. No campaign outcome or canonical activation changes.
+
+
+### Opposing duel weapon review (engineering rehearsal)
+
+- [x] After confirming the friendly weapon and manual/automatic mode, A optionally opens an explicit hypothetical opposing weapon picker using only the named opponent's recorded inventory. C retains the chosen label, B cancels editing, and returning to mode clears the hypothetical choice. Unknown/empty inventory blocks entry; any live review change invalidates the draft. Both C and START still cannot launch combat. The enemy AI choice rule remains unverified even after a hypothetical selection. No equipment, save, tactical clock, strategic state, source evidence or canonical activation changes.
+- [ ] Observe the original opponent weapon selection, strength/weight and stamina values, battle timing, and outcomes in the Chinese edition. The optional A picker and its order are engineering conventions, not verified MD controls.
