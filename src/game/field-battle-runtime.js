@@ -24,6 +24,51 @@ function recordedMoveOrders(conflict,records,order){
   return [...moves.values()]
 }
 
+// Explicit scenario-local commander rehearsal. Never infer a commander from
+// roster order, ruler status, or an isolated duel fixture. Both sides may be
+// unknown. A name is admissible only in an unambiguous current side roster.
+function fieldCommanderNames(conflict,side){
+  const names=conflict?.[side+'Officers']
+  const other=conflict?.[side==='attacker'?'defenderOfficers':'attackerOfficers']
+  if(!Array.isArray(names)||!names.every(n=>typeof n==='string'&&n.length&&n.trim()===n)||
+    new Set(names).size!==names.length||
+    (Array.isArray(other)&&other.some(n=>names.includes(typeof n==='string'?n.trim():n))))return []
+  return names
+}
+
+function normalizeFieldCommanderPreview(conflict,record){
+  if(!record||typeof record!=='object'||Array.isArray(record))return null
+  const attackerName=fieldCommanderNames(conflict,'attacker').includes(record.attackerName)?record.attackerName:null
+  const defenderName=fieldCommanderNames(conflict,'defender').includes(record.defenderName)?record.defenderName:null
+  if(attackerName===null&&defenderName===null)return null
+  return Object.freeze({attackerName,defenderName,status:'uncalibrated-preview',applied:false})
+}
+
+export function cycleFieldCommanderDraft(conflict,side,delta=1){
+  if(!['attacker','defender'].includes(side)||![1,-1].includes(delta)||
+    conflict?.runtime?.phase!=='formation'||conflict.runtime.formationDraft?.phase!=='review'){
+    throw new Error('尚未進入部隊戰編成核對。')
+  }
+  const runtime=ensureFieldBattleRuntime(conflict)
+  if(runtime.formationDraft?.phase!=='review')throw new Error('編成草稿已失效。')
+  const names=[null,...fieldCommanderNames(conflict,side)]
+  const key=side+'Name',previous=runtime.commanderDraft
+  const index=names.indexOf(previous?.[key]??null)
+  runtime.commanderDraft=normalizeFieldCommanderPreview(conflict,{
+    ...previous,[key]:names[(index+delta+names.length)%names.length],
+  })
+  return runtime.commanderDraft
+}
+
+// Read only the explicitly selected hypothetical role, not a verified
+// original-game army commander identity. Unknown remains unknown.
+export function fieldDuelRolePreview(conflict,side,name){
+  if(conflict?.kind!=='field'||!['attacker','defender'].includes(side)||
+    !fieldCommanderNames(conflict,side).includes(name))return null
+  const commander=normalizeFieldCommanderPreview(conflict,conflict.runtime?.commanderPreview)?.[side+'Name']
+  return commander?(name===commander?'army-commander':'unit-commander'):null
+}
+
 export function ensureFieldBattleRuntime(conflict) {
   if(!conflict||conflict.kind!=='field')throw new Error('部隊戰資料不存在。')
   const current=conflict.runtime&&typeof conflict.runtime==='object'?conflict.runtime:{}
@@ -57,6 +102,9 @@ export function ensureFieldBattleRuntime(conflict) {
     moveDraft:phase!=='battle'||carryoverPending||Boolean(current.ordersClosed)||order?.commandId==='end'
       ?null:normalizeFieldMoveDraft(conflict,current.moveDraft),
     formationPlan:normalizeFormationPlan(conflict,current.formationPlan),
+    commanderDraft:phase==='formation'&&current.formationDraft?.phase==='review'
+      ?normalizeFieldCommanderPreview(conflict,current.commanderDraft):null,
+    commanderPreview:normalizeFieldCommanderPreview(conflict,current.commanderPreview),
     formationDraft:current.phase==='battle'
       ?null:normalizeFormationDraft(conflict,current.formationDraft),
   }

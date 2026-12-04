@@ -16,6 +16,8 @@ import {
 } from '../game/field-battle-parity.js'
 import {
   advanceFieldBattleDayForStore,
+  cycleFieldCommanderDraft,
+  fieldDuelRolePreview,
   ensureFieldBattleRuntime,
   setFieldBattleAmbush,
   setFieldBattleOrder,
@@ -760,6 +762,10 @@ export class FieldBattleScene{
     }else{
       const p=this.contactFormation
       r.text(this.contactPair.attackerName+' ／ '+this.contactPair.defenderName,160,57,9,COLORS.cyan,'center')
+      const roleLabel=role=>role==='army-commander'?'總大將':role==='unit-commander'?'部隊大將':'未知'
+      const ownRole=fieldDuelRolePreview(this.conflict,'attacker',this.contactPair.attackerName)
+      const enemyRole=fieldDuelRolePreview(this.conflict,'defender',this.contactPair.defenderName)
+      r.text('身份演練：'+roleLabel(ownRole)+' ／ '+roleLabel(enemyRole),160,68,6,'#a99d82','center')
       if(p.phase==='formation'){
         r.text('決定陣形',160,78,9,'#efd27d','center')
         for(let i=0;i<CLOSE_FORMATION_COUNT;i++){
@@ -832,6 +838,12 @@ export class FieldBattleScene{
     const previous=structuredClone(this.conflict.runtime)
     const previousPhase=this.phase
     try{
+      if(this.runtime.formationDraft.phase==='review'&&['A','LEFT','RIGHT'].includes(button)){
+        cycleFieldCommanderDraft(this.conflict,button==='A'?'attacker':'defender',button==='LEFT'?-1:1)
+        this.saveRuntime()
+        this.app.audio.move()
+        return
+      }
       const result=transitionFormationDraft(this.conflict,this.runtime.formationDraft,button)
       if(result.status==='ignored')return
       if(result.status==='limit'){
@@ -843,11 +855,14 @@ export class FieldBattleScene{
         setFieldBattlePhase(this.conflict,'speed')
       }else if(result.status==='updated'){
         this.conflict.runtime.formationDraft=result.draft
+        if(result.draft.phase==='edit')this.conflict.runtime.commanderDraft=null
       }else if(result.status==='committed'){
         const speed=this.runtime.speed??BATTLE_SPEEDS[this.speedIndex]?.id??'normal'
         battlePreparation(this.conflict,speed)
         setFieldBattleSpeed(this.conflict,speed)
         this.conflict.runtime.formationPlan=result.plan
+        this.conflict.runtime.commanderPreview=this.conflict.runtime.commanderDraft
+        this.conflict.runtime.commanderDraft=null
         this.conflict.runtime.formationDraft=null
         setFieldBattlePhase(this.conflict,'battle')
       }
@@ -1028,7 +1043,11 @@ export class FieldBattleScene{
         r.text('編成核對',160,84,9,COLORS.cyan,'center')
         const totals=draft.rows.map((row)=>`${row.officerName}：${formationRowSquads(row)}`)
         r.wrapText(totals.join('　')||'沒有具名武將，將保留零小隊預覽',160,104,219,12,7,'#e5d4ac','center')
-        r.text('C 確認預覽　B 返回調整',160,164,6.5,'#a99d82','center')
+        const commander=this.runtime.commanderDraft
+        r.text('總大將演練（非原版身份）',160,132,7,COLORS.cyan,'center')
+        r.text('攻 '+(commander?.attackerName??'未知')+' ／ 守 '+(commander?.defenderName??'未知'),160,145,7,'#ddd0ad','center')
+        r.text('A 攻方　←→ 守方　可選未知',160,160,6,'#a99d82','center')
+        r.text('C 確認預覽　B 返回調整',160,176,6.5,'#a99d82','center')
       }else{
         const rows=draft?.rows??[]
         const index=draft?.officerIndex??0

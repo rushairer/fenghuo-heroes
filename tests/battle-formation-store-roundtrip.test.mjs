@@ -157,3 +157,26 @@ test('siege movement draft and recorded intent survive real GameStore Continue',
   assert.deepEqual(again.pendingConflict.runtime.usedOfficerNames,['曹操'])
   assert.deepEqual(again.state,before)
 })
+
+
+test('explicit field commander rehearsal survives real storage without strategic settlement',()=>{
+  const {store,storage}=game('field')
+  const before=structuredClone(store.state)
+  const scene=new FieldBattleScene(appFor(store))
+  press(scene,'c');press(scene,'c');press(scene,'z');press(scene,'ArrowRight')
+  assert.equal(scene.runtime.commanderDraft.attackerName,'曹操')
+  assert.equal(scene.runtime.commanderDraft.defenderName,'劉備')
+  press(scene,'p');press(scene,'c')
+  const restored=new GameStore(storage)
+  assert.equal(restored.load(),true)
+  const resumed=new FieldBattleScene(appFor(restored))
+  assert.equal(resumed.runtime.commanderDraft.defenderName,'劉備')
+  press(resumed,'c')
+  const again=new GameStore(storage)
+  assert.equal(again.load(),true)
+  assert.deepEqual(again.pendingConflict.runtime.commanderPreview,{
+    attackerName:'曹操',defenderName:'劉備',status:'uncalibrated-preview',applied:false,
+  })
+  assert.equal(again.pendingConflict.runtime.commanderDraft,null)
+  assert.deepEqual(again.state,before)
+})

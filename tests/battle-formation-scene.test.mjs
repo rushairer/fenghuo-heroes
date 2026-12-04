@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { FieldBattleScene } from '../src/scenes/field-battle.js'
 import { SiegeScene } from '../src/scenes/siege.js'
 import { formationRowSquads } from '../src/game/battle-formation.js'
+import { fieldDuelRolePreview, ensureFieldBattleRuntime } from '../src/game/field-battle-runtime.js'
 
 function harness(Scene){
   const kind=Scene===FieldBattleScene?'field':'siege'
@@ -158,4 +159,54 @@ test('siege review lets player choose a commander and keeps selection across sav
   assert.equal(conflict.attackerTroops,1500)
   assert.equal(conflict.defenderTroops,1000)
   assert.equal('winner' in conflict,false)
+})
+
+
+test('field commander review starts unknown, supports both sides and rolls back failed writes',()=>{
+  const {scene,app,conflict,press,setFailure}=harness(FieldBattleScene)
+  conflict.defenderOfficers=['劉備','關羽']
+  press('c');press('c')
+  assert.equal(scene.runtime.commanderDraft,null)
+  press('z');press('z');press('ArrowLeft')
+  assert.deepEqual(scene.runtime.commanderDraft,{attackerName:'曹仁',defenderName:'關羽',status:'uncalibrated-preview',applied:false})
+  setFailure(true)
+  press('ArrowRight')
+  assert.equal(scene.runtime.commanderDraft.defenderName,'關羽')
+  assert.match(scene.message,/編成未保存/)
+  press('c');setFailure(false)
+  press('p');press('c')
+  const resumed=new FieldBattleScene(app)
+  assert.equal(resumed.runtime.commanderDraft.attackerName,'曹仁')
+  resumed.update(0,{consume:()=> 'c'})
+  assert.equal(resumed.phase,'battle')
+  assert.equal(resumed.runtime.commanderDraft,null)
+  assert.equal(fieldDuelRolePreview(conflict,'attacker','曹仁'),'army-commander')
+  assert.equal(fieldDuelRolePreview(conflict,'attacker','曹操'),'unit-commander')
+  assert.equal(fieldDuelRolePreview(conflict,'defender','關羽'),'army-commander')
+  assert.equal(fieldDuelRolePreview(conflict,'defender','劉備'),'unit-commander')
+  assert.equal(fieldDuelRolePreview(conflict,'defender','曹仁'),null)
+  assert.equal(conflict.attackerTroops,1500)
+  assert.equal(conflict.defenderTroops,1000)
+  assert.equal('winner' in conflict,false)
+})
+
+test('field commander review cancellation and ambiguous names never infer an army commander',()=>{
+  const {scene,conflict,press}=harness(FieldBattleScene)
+  conflict.defenderOfficers=['曹操','關羽']
+  press('c');press('c');press('z');press('ArrowRight')
+  assert.equal(scene.runtime.commanderDraft,null)
+  conflict.defenderOfficers=['關羽']
+  press('z');press('ArrowRight')
+  assert.equal(scene.runtime.commanderDraft.attackerName,'曹操')
+  press('x')
+  assert.equal(scene.runtime.commanderDraft,null)
+  press('c');press('c')
+  assert.equal(scene.runtime.commanderPreview,null)
+  assert.equal(fieldDuelRolePreview(conflict,'attacker','曹操'),null)
+  conflict.runtime.commanderPreview={attackerName:'曹操',defenderName:'外人',applied:true}
+  ensureFieldBattleRuntime(conflict)
+  assert.deepEqual(conflict.runtime.commanderPreview,{attackerName:'曹操',defenderName:null,status:'uncalibrated-preview',applied:false})
+  conflict.attackerOfficers=['曹操','曹操']
+  assert.equal(fieldDuelRolePreview(conflict,'attacker','曹操'),null)
+  assert.equal(ensureFieldBattleRuntime(conflict).commanderPreview,null)
 })
