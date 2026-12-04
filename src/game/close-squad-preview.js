@@ -1,4 +1,5 @@
 import { BATTLE_SQUAD_TYPES, normalizeFormationPlan } from './battle-formation.js'
+import { duelOutcomeProjection } from './duel-parity.js'
 
 // Explicit isolated command rehearsal, not measured MD geometry or time.
 // One actor represents each planned squad; its actual soldier count is unknown.
@@ -54,7 +55,7 @@ export function closeSquadTargets(state){
 }
 
 export function orderCloseSquadPreview(state,actorId,order,targetId=null){
-  if(!state||state.duelContact||state.retreatComplete||!CLOSE_SQUAD_ORDERS.some(row=>row.id===order)||
+  if(!state||state.duelContact||state.duelWithdrawal||state.retreatComplete||!CLOSE_SQUAD_ORDERS.some(row=>row.id===order)||
     !state.actors.some(actor=>actor.id===actorId&&!actor.exited))return state
   if(order==='retreat'&&!closeRetreatAvailable(state))return state
   if(order==='target'&&!closeSquadTargets(state).some(target=>target.id===targetId))return state
@@ -68,9 +69,30 @@ export function orderCloseSquadPreview(state,actorId,order,targetId=null){
 // Optional deterministic opponent behavior for rehearsal only. It is not
 // a claim about original enemy AI; only explicitly configured squads move.
 export function setCloseEnemyOrder(state,order){
-  if(!state||state.duelContact||state.retreatComplete||!['hold','approach'].includes(order)||
+  if(!state||state.duelContact||state.duelWithdrawal||state.retreatComplete||!['hold','approach'].includes(order)||
     (state.enemyOrder??'hold')===order)return state
   return {...state,enemyOrder:order}
+}
+
+// Explicit hypothetical friendly withdrawal after a named commander contact.
+ // The manual-backed qualitative result returns to retreating unit combat.
+ // No duel is simulated here, no morale number is inferred, and the opponent
+ // holds during this local exit rehearsal (not a claim about original AI).
+export function resumeCloseSquadAfterDuelWithdrawal(state,pair){
+  const contact=state?.duelContact
+  if(!contact||state.retreatComplete||state.duelWithdrawal||!pair||
+    contact.attackerName!==pair.attackerName||contact.defenderName!==pair.defenderName||
+    !closeRetreatAvailable({...state,duelContact:null}))return state
+  const commander=state.actors.find(actor=>actor.type==='officer'&&!actor.exited)
+  if(!commander||commander.label!==contact.attackerName||
+    state.enemy?.officerName!==contact.defenderName)return state
+  const outcome=duelOutcomeProjection('retreat')
+  return {...state,duelContact:null,duelWithdrawal:outcome,withdrawalDraft:false,
+    enemyOrder:'hold',squadContacts:[],actors:state.actors.map(actor=>{
+      if(actor.exited)return actor
+      const {targetId,...rest}=actor
+      return {...rest,order:'retreat'}
+    })}
 }
 
 function approach(position,target){
@@ -126,10 +148,10 @@ export function advanceCloseSquadPreview(state){
   // rehearsal. The latter prevents simultaneous movement tunneling.
   const retreatComplete=commander?.exited===true
   const exchanged=commander&&priorCommander&&sameCell(commander,state.enemy)&&sameCell(enemy,priorCommander)
-  const duelContact=commander&&!retreatComplete&&(sameCell(commander,enemy)||exchanged)
+  const duelContact=!state.duelWithdrawal&&commander&&!retreatComplete&&(sameCell(commander,enemy)||exchanged)
     ?{attackerName:commander.label,defenderName:enemy.officerName}:null
   const enemySquads=state.enemySquads?.map(squad=>state.enemyOrder==='approach'&&priorCommander
     ?{...squad,...approach(squad,priorCommander)}:squad)??null
   return {...state,ticks:state.ticks+1,actors,enemy,enemySquads,duelContact,retreatComplete,
-    squadContacts:squadContacts(state,actors,enemy,enemySquads)}
+    squadContacts:state.duelWithdrawal?[]:squadContacts(state,actors,enemy,enemySquads)}
 }
