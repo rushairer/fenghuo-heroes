@@ -64,3 +64,33 @@ export function duelGuardMatches(guardStance,attackStance){
 export function duelQaEnemyStance(index){
   return ['middle','high','low'][index%3]
 }
+
+
+// HK manual pp.36–37 / JP manual p.36 describe qualitative outcomes.
+// The role is the losing/withdrawing officer's verified battle role, not
+// inferred from roster order, faction ruler status or a QA fixture.
+// This projection never performs a transfer, death, capture or morale write.
+export function duelOutcomeProjection(reason,role=null){
+  if(role!==null&&role!=='unit-commander'&&role!=='army-commander')return null
+  const base={reason,role,applied:false,officerFate:null,unitOutcome:null,armyOutcome:null,
+    moraleEffect:null,returnToUnitCombat:false}
+  switch(reason){
+    case 'enemy-defeated':
+    case 'player-defeated':
+      return Object.freeze({...base,side:reason==='enemy-defeated'?'defender':'attacker',
+        officerFate:'death',unitOutcome:'defeated',armyOutcome:role==='army-commander'?'defeated':null,
+        label:'體力耗盡・武將死亡'})
+    case 'surrender':
+      return Object.freeze({...base,side:'attacker',officerFate:'captured',
+        armyOutcome:role==='army-commander'?'officers-captured':null,label:'投降・武將成為俘虜'})
+    case 'retreat':
+      return Object.freeze({...base,side:'attacker',unitOutcome:'retreating',
+        moraleEffect:'decrease',returnToUnitCombat:true,label:'退卻・返回部隊戰・士氣下降'})
+    case 'persuaded':
+      // HK describes joining the other side, JP describes capture. Keep
+      // the terminal duel reason but do not infer the ownership transaction.
+      return Object.freeze({...base,side:'defender',officerFate:'edition-dependent',
+        label:'說得成功・歸屬待校準'})
+    default:return null
+  }
+}
