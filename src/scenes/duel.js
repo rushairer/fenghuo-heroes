@@ -14,7 +14,7 @@ export class DuelScene{
     const start=duelStartingPositions()
     this.px=start.playerX;this.ex=start.enemyX;this.php=100;this.ehp=100
     this.attackCd=0;this.enemyCd=0;this.guard=false;this.guardStance=null;this.enemyAttackIndex=0
-    this.result=null;this.timer=0;this.commandOpen=false;this.commandIndex=0
+    this.result=null;this.resultReason=null;this.timer=0;this.returnIssued=false;this.commandOpen=false;this.commandIndex=0
     this.message='';this.enemyRage=0;this.hitFlash=0;this.hitSide=null
     this.weaponOptions=duelWeaponOptions(this.c)
     this.weaponSelect=true;this.weaponIndex=0;this.selectedWeapon=null
@@ -24,7 +24,7 @@ export class DuelScene{
   update(dt,input){
     if(this.weaponSelect){this.updateWeaponSelect(input);return}
     if(this.modeSelect){this.updateModeSelect(input);return}
-    if(this.result){this.timer+=dt;if(this.timer>950)this.app.go('siege');return}
+    if(this.result){if(!this.returnIssued){this.timer+=dt;if(this.timer>950){this.returnIssued=true;this.app.go('siege')}}return}
     // Both control modes accept the player's A command. The existing QA
     // simulation stays stopped while the command window is open.
     if(this.commandOpen){this.updateCommandMenu(input);return}
@@ -95,12 +95,15 @@ export class DuelScene{
   }
 
   updateAutoInput(input){
-    const key=input.consume()
-    const b=mdButton(key)
-    if(b==='HD'){this.app.toggleHd();return false}
-    if(b==='A'){this.openCommandMenu();return true}
-    // Auto mode owns movement, attack and defence. Discard other manual
-    // input instead of letting it accumulate and replay after a menu opens.
+    // Preflight the queued input just like manual mode. Ignore combat keys
+    // before A, preserve menu keys after A, and do not advance combat this frame.
+    let key=input.consume()
+    while(key){
+      const b=mdButton(key)
+      if(b==='HD')this.app.toggleHd()
+      else if(b==='A'){this.openCommandMenu();return true}
+      key=input.consume()
+    }
     return false
   }
 
@@ -188,19 +191,26 @@ export class DuelScene{
     const command=DUEL_COMMANDS[this.commandIndex]
     this.commandOpen=false;this.app.audio.confirm()
     if(command==='說得'){
-      if(this.ehp<=35){this.message='說得成功！敵將停止戰鬥。';this.finish(true)}
+      if(this.ehp<=35){this.finish(true,'persuaded')}
       else{this.message='說得失敗！敵將被激怒。';this.enemyRage=2200}
       return
     }
     if(command==='罵聲'){this.message='敵將大怒！動作加快。';this.enemyRage=2600;return}
-    if(command==='投降'){this.message='我方投降。';this.finish(false);return}
-    this.message='我方退卻。';this.finish(false)
+    if(command==='投降'){this.finish(false,'surrender');return}
+    this.finish(false,'retreat')
   }
 
-  finish(win){
+  finish(win,reason=win?'enemy-defeated':'player-defeated'){
     if(this.result)return
     this.result=win?'勝':'敗'
-    this.message='一騎討ち的戰略結果尚未校準；本次不修改城池、兵力或行軍狀態。'
+    this.resultReason=reason
+    this.message={
+      'enemy-defeated':'敵將體力耗盡。',
+      'player-defeated':'我將體力耗盡。',
+      persuaded:'說得成功！敵將停止戰鬥。',
+      surrender:'我方投降。',
+      retreat:'我方退卻。',
+    }[reason]??''
   }
 
   draw(){
@@ -262,7 +272,11 @@ export class DuelScene{
     if(this.commandOpen){r.panel(108,61,104,88,'#000','#a96e16',smallPanel);r.text('命令',160,69,9,'#f0d57f','center');DUEL_COMMANDS.forEach((cmd,i)=>r.text(`${i===this.commandIndex?'▶':'　'}${cmd}`,126,88+i*14,8,i===this.commandIndex?COLORS.cyan:'#ddd0ad'))}
     if(this.weaponSelect)this.drawWeaponSelect()
     else if(this.modeSelect)this.drawModeSelect()
-    if(this.result)r.shadowText(this.result,160,102,34,this.result==='勝'?'#ffe36a':'#da6558','center','middle')
+    if(this.result){
+      r.shadowText(this.result,160,102,34,this.result==='勝'?'#ffe36a':'#da6558','center','middle')
+      r.panel(86,126,148,16,'#050505','#7c5014',smallPanel)
+      r.text('測試結果 · 不變更戰略狀態',160,134,6.5,'#e8dec4','center','middle')
+    }
     r.scanlines(.018)
   }
 
