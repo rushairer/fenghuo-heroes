@@ -176,9 +176,11 @@ test('A enables opponent approach only in the local rehearsal; contact freezes i
   press('Enter')
   assert.equal(scene.closeSquads,stopped)
   press('z');press('Enter')
-  assert.deepEqual(scene.closeSquads,{...stopped,withdrawalDraft:true})
+  assert.deepEqual(scene.closeSquads,{...stopped,withdrawalDraft:true,withdrawalSide:'attacker'})
+  press('ArrowRight');press('Enter')
+  assert.deepEqual(scene.closeSquads,{...stopped,withdrawalDraft:true,withdrawalSide:'defender'})
   press('x')
-  assert.deepEqual(scene.closeSquads,{...stopped,withdrawalDraft:false})
+  assert.deepEqual(scene.closeSquads,{...stopped,withdrawalDraft:false,withdrawalSide:null})
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
@@ -364,6 +366,53 @@ test('opposing hypothetical duel withdrawal is selectable and retains the frozen
   assert.equal(scene.closeSquads.enemySquads,null)
   press('x')
   assert.equal(scene.closeSquads,null)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
+
+
+test('contact loss discards the local target picker instead of carrying it into another engagement',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  scene.runtime=conflict.runtime
+  press('Enter');press('c');press('c');press('c')
+  assert.equal(scene.contactPair.defenderName,'B')
+  press('ArrowDown');press('ArrowLeft');press('ArrowLeft');press('c')
+  assert.equal(scene.closeTargetDraft.actorId,'infantry-1')
+  scene.runtime.tacticalPreview.units[1].position={x:160,y:96}
+  const before=structuredClone(conflict)
+  press('c')
+  assert.equal(scene.closeTargetDraft,null)
+  assert.equal(scene.closeSquads,null)
+  assert.equal(scene.contactPair,null)
+  assert.equal(scene.contactFormation,null)
+  assert.equal(scene.window,'contact')
+  press('c');press('c');press('c')
+  assert.equal(scene.contactPair.defenderName,'C')
+  assert.equal(scene.closeTargetDraft,null)
+  assert.equal(scene.closeSquads.actors[1].order,'hold')
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
+
+test('withdrawal confirmation cannot survive loss of the selected field contact',()=>{
+  const {scene,conflict,press,saveCount}=fixture()
+  conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  scene.runtime=conflict.runtime
+  press('Enter');press('ArrowDown');press('c');press('c');press('c')
+  press('ArrowLeft');press('c')
+  for(let i=0;i<15;i++)press('Enter')
+  assert.deepEqual(scene.closeSquads.duelContact,{attackerName:'A',defenderName:'C'})
+  press('z');press('ArrowRight')
+  assert.equal(scene.closeSquads.withdrawalSide,'defender')
+  scene.runtime.tacticalPreview.units[2].position={x:160,y:104}
+  const before=structuredClone(conflict)
+  press('c')
+  assert.equal(scene.closeSquads,null)
+  assert.equal(scene.contactPair,null)
+  assert.equal(scene.contactFormation,null)
+  assert.equal(scene.duelPrep,null)
+  assert.equal(scene.closeTargetDraft,null)
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
