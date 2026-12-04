@@ -93,3 +93,20 @@ immediately after a lethal player strike, before a defeated enemy can
 move or retaliate. These are consistency fixes to the existing isolated
 QA simulation, not evidence of original simultaneous-hit or menu-clock
 rules. Strategic settlement remains disabled.
+
+
+## QA command outcomes and input continuity
+
+The isolated duel rehearsal now preserves distinct local terminal reasons for persuasion,
+surrender, retreat and ordinary HP depletion. Failed persuasion and taunt remain
+nonterminal. The terminal overlay explicitly says that this is a test result and does
+not change strategic state. The return transition is issued only once.
+
+Automatic control now preflights queued input in the same way as manual control:
+ignored combat keys before A cannot trigger a hit or advance the simulation, A opens
+the command window, and later queued keys remain available to the menu. This is a
+QA input-integrity rule, not a measured original queue implementation.
+
+No original probability, rage, damage, capture, retreat, stamina or campaign settlement
+formula was changed. The local QA result labels must not be treated as original-game
+consequences.
