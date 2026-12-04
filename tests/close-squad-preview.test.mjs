@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder } from '../src/game/close-squad-preview.js'
+import { initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeRetreatAvailable } from '../src/game/close-squad-preview.js'
 
 const conflict={attackerOfficers:['A','B'],defenderOfficers:['C']}
 const pair={attackerName:'B',defenderName:'C'}
@@ -153,5 +153,50 @@ test('explicit pursuit uses pre-step enemy squad position and detects exchanged 
   assert.equal(next.actors[1].x,10)
   assert.equal(next.enemySquads[0].x,9)
   assert.deepEqual(next.squadContacts,[{attackerId:'infantry-1',defenderId:'enemy-infantry-1'}])
+  assert.equal(next.duelContact,null)
+})
+
+
+test('retreat is gated until a rehearsal step and a squad exit is not a unit retreat',()=>{
+  const initial=initialCloseSquadPreview(conflict,plan,pair)
+  assert.equal(closeRetreatAvailable(initial),false)
+  assert.equal(orderCloseSquadPreview(initial,'infantry-1','retreat'),initial)
+  let state=advanceCloseSquadPreview(initial)
+  assert.equal(closeRetreatAvailable(state),true)
+  state=orderCloseSquadPreview(state,'infantry-1','retreat')
+  for(let i=0;i<11;i++)state=advanceCloseSquadPreview(state)
+  assert.equal(state.actors[1].exited,true)
+  assert.equal(state.retreatComplete,false)
+  assert.equal(state.duelContact,null)
+  assert.deepEqual(state.actors[0],initial.actors[0])
+  assert.equal(orderCloseSquadPreview(state,'infantry-1','left'),state)
+  assert.equal(advanceCloseSquadPreview(state).ticks,state.ticks+1)
+  assert.equal(initial.actors[1].exited,undefined)
+})
+
+test('commander exit completes and freezes local retreat, never becoming a duel',()=>{
+  let state=advanceCloseSquadPreview(initialCloseSquadPreview(conflict,plan,pair))
+  state=orderCloseSquadPreview(state,'officer','retreat')
+  for(let i=0;i<6;i++)state=advanceCloseSquadPreview(state)
+  assert.equal(state.actors[0].y,12)
+  assert.equal(state.retreatComplete,false)
+  state=advanceCloseSquadPreview(state)
+  assert.equal(state.actors[0].exited,true)
+  assert.equal(state.retreatComplete,true)
+  assert.equal(state.duelContact,null)
+  assert.equal(closeRetreatAvailable(state),false)
+  assert.equal(advanceCloseSquadPreview(state),state)
+  assert.equal(orderCloseSquadPreview(state,'infantry-1','right'),state)
+  assert.equal(setCloseEnemyOrder(state,'approach'),state)
+  assert.equal(state.actors[1].exited,undefined)
+})
+
+test('an ordinary squad that has left the rehearsal cannot generate new contact',()=>{
+  let state=advanceCloseSquadPreview(initialCloseSquadPreview(conflict,plan,pair))
+  state={...state,actors:state.actors.map(a=>a.id==='infantry-1'?{...a,x:17,y:12,order:'retreat'}:a),
+    enemy:{...state.enemy,x:17,y:12}}
+  const next=advanceCloseSquadPreview(state)
+  assert.equal(next.actors[1].exited,true)
+  assert.equal(next.squadContacts.some(c=>c.attackerId==='infantry-1'),false)
   assert.equal(next.duelContact,null)
 })
