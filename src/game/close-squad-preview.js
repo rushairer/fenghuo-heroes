@@ -160,13 +160,14 @@ export function advanceCloseSquadPreview(state){
 
 // Local QA terminal state only. Keep every other actor and all troop counts
 // unchanged: capture/defeat disposition of the remaining squads is unknown.
+// Persuasion stops only the named QA opponent; its ownership stays unresolved.
 export function acknowledgeCloseDuelQaTerminal(state,pair,reason,role=null){
   const contact=state?.duelContact
   if(!contact||!pair||state.qaDuelTerminal||state.retreatComplete||state.duelWithdrawal||
     contact.attackerName!==pair.attackerName||contact.defenderName!==pair.defenderName||
     state.qaDuelReason!==reason)return state
   const outcome=duelOutcomeProjection(reason,role)
-  if(!outcome||!['death','captured'].includes(outcome.officerFate))return state
+  if(!outcome||!['death','captured','edition-dependent'].includes(outcome.officerFate))return state
   const commander=state.actors.find(actor=>actor.type==='officer'&&!actor.exited)
   if(!commander||commander.label!==pair.attackerName||state.enemy?.officerName!==pair.defenderName)return state
   const {outcomeReviewIndex,qaDuelReason,...rest}=state

@@ -794,3 +794,57 @@ test('closing field orders while a nested QA duel is running rejects its subsequ
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
+
+
+test('successful actual QA persuasion stops only the named opponent without deciding allegiance',()=>{
+  for(const auto of [false,true]){
+    const {scene,conflict,press,saveCount}=frozenQaDuel()
+    conflict.runtime.commanderPreview={attackerName:'A',defenderName:'C',status:'uncalibrated-preview',applied:false}
+    const before=structuredClone(conflict)
+    press('Enter');press('c');if(auto)press('ArrowDown');press('c')
+    const duel=scene.localDuel.scene
+    assert.equal(duel.autoMode,auto)
+    press('z');press('c')
+    assert.equal(duel.result,null)
+    duel.ehp=35
+    press('z');press('c')
+    assert.equal(duel.resultReason,'persuaded')
+    duelInput(scene,[],1000)
+    assert.equal(scene.closeSquads.qaDuelReason,'persuaded')
+    press('ArrowDown')
+    assert.equal(scene.closeSquads.qaDuelReason,'persuaded')
+    press('x')
+    assert.equal(scene.closeSquads.enemy.unavailable,'edition-dependent')
+    assert.equal(scene.closeSquads.qaDuelTerminal.armyOutcome,null)
+    assert.equal(scene.closeSquads.qaDuelTerminal.officerFate,'edition-dependent')
+    press('x')
+    assert.equal(scene.qaContactResults.length,1)
+    assert.equal(scene.qaContactResults[0].officerName,'C')
+    assert.equal(scene.qaContactResults[0].officerFate,'edition-dependent')
+    assert.equal(scene.qaContactResults[0].armyOutcome,null)
+    assert.equal(scene.qaUnitAvailable('defender','B'),true)
+    assert.equal(scene.qaUnitAvailable('defender','C'),false)
+    assert.deepEqual(scene.qaBattleSummary().ended,[])
+    assert.deepEqual(scene.contactPairs(),[{attackerName:'A',defenderName:'B'}])
+    press('z')
+    const labels=[]
+    scene.app.r={panel(){},text(label){labels.push(label)}}
+    scene.drawQaResults()
+    assert.ok(labels.some(label=>label.includes('說得・歸屬未知')))
+    assert.deepEqual(conflict,before)
+    assert.equal(saveCount(),0)
+  }
+})
+
+test('hypothetical persuasion cannot mark an officer unavailable or enter the QA ledger',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  const before=structuredClone(conflict)
+  press('ArrowUp')
+  assert.equal(scene.closeSquads.outcomeReviewIndex,6)
+  press('x')
+  assert.equal(scene.closeSquads.qaDuelTerminal,undefined)
+  assert.equal(scene.closeSquads.enemy.unavailable,undefined)
+  assert.equal(scene.qaContactResults.length,0)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})

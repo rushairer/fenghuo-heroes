@@ -434,7 +434,7 @@ export class FieldBattleScene{
       const start=Math.max(0,Math.min(this.qaContactResults.length-5,this.qaResultIndex-2))
       this.qaContactResults.slice(start,start+5).forEach((result,i)=>{
         const active=start+i===this.qaResultIndex
-        const fate=result.officerFate==='death'?'死亡':result.officerFate==='captured'?'被俘':'退卻'
+        const fate=result.officerFate==='death'?'死亡':result.officerFate==='captured'?'被俘':result.officerFate==='edition-dependent'?'說得・歸屬未知':'退卻'
         r.text((active?'▶ ':'　')+label(result.side)+' '+result.officerName+'　'+fate,34,84+i*14,8,active?COLORS.cyan:'#ddd0ad')
       })
     }
@@ -455,7 +455,7 @@ export class FieldBattleScene{
     const outcome=fieldDuelOutcomePreview(this.contactConflict(),pair,reason)
     if(!outcome)return false
     if(state.qaDuelTerminal){
-      if(!['death','captured'].includes(outcome.officerFate)||
+      if(!['death','captured','edition-dependent'].includes(outcome.officerFate)||
         outcome.officerName!==state.qaDuelTerminal.officerName||
         outcome.role!==state.qaDuelTerminal.role)return false
     }else if(!outcome.returnToUnitCombat||state.duelWithdrawal.side!==outcome.side)return false
@@ -712,7 +712,8 @@ export class FieldBattleScene{
         return
       }
     }
-    // Other results remain read-only until battle settlement is calibrated.
+    // Show actual results before a separate local QA acknowledgement.
+    // Persuasion never resolves ownership or widens to an army outcome.
     this.closeSquads={...session.frozen,qaDuelReason:reason,
       outcomeReviewIndex:FIELD_DUEL_OUTCOME_REASONS.indexOf(reason)}
   }
@@ -979,9 +980,9 @@ export class FieldBattleScene{
     })
     if(state.qaDuelTerminal){
       const outcome=state.qaDuelTerminal
-      r.text('QA '+outcome.officerName+'・'+(outcome.officerFate==='death'?'陣亡':'被俘'),160,146,9,COLORS.cyan,'center')
+      r.text('QA '+outcome.officerName+'・'+(outcome.officerFate==='death'?'陣亡':outcome.officerFate==='edition-dependent'?'說得成功':'被俘'),160,146,9,COLORS.cyan,'center')
       r.text(outcome.armyOutcome==='defeated'?'全軍戰敗・假設身份':outcome.armyOutcome==='officers-captured'?'全軍武將被俘・假設身份':outcome.unitOutcome==='defeated'?'部隊戰敗':'部隊結果未校準',160,161,8,'#efd27d','center')
-      r.text('其餘小隊去向未知・不改寫存檔',160,174,7,'#a99d82','center')
+      r.text(outcome.officerFate==='edition-dependent'?'歸屬未知・僅停止該將 QA 接戰':'其餘小隊去向未知・不改寫存檔',160,174,7,'#a99d82','center')
       r.text('B 返回接戰準備',160,188,7,'#a99d82','center')
       return
     }
