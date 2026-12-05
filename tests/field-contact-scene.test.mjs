@@ -619,3 +619,68 @@ test('actual QA withdrawal removes a unit only after its exit, not on an early r
     assert.equal(saveCount(),0)
   }
 })
+
+
+test('QA field summary distinguishes commander termination from temporary absence of contacts',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  conflict.runtime.commanderPreview={attackerName:'A',defenderName:'B',status:'uncalibrated-preview',applied:false}
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('c')
+  const duel=scene.localDuel.scene
+  duel.px=duel.ex-30;duel.ehp=1
+  duelInput(scene,['x']);duelInput(scene,[],1000);press('x');press('x')
+  assert.deepEqual(scene.qaBattleSummary(),{sides:{
+    attacker:{total:1,remaining:1,armyOutcome:null},
+    defender:{total:2,remaining:1,armyOutcome:null}},ended:[],contacts:1,status:'contacts-available'})
+  press('z');assert.equal(scene.window,'qa-results')
+  press('ArrowDown');assert.equal(scene.qaResultIndex,0)
+  press('Enter');press('c');press('p');assert.equal(scene.window,'qa-results')
+  const labels=[]
+  scene.app.r={panel(){},text(label){labels.push(label)}}
+  scene.drawQaResults()
+  assert.ok(labels.includes('仍可接戰：1'))
+  press('x');assert.equal(scene.window,null)
+  assert.deepEqual(conflict,before)
+  scene.runtime.tacticalPreview.units[1].position={x:160,y:96}
+  assert.equal(scene.qaBattleSummary().status,'no-contact')
+  assert.deepEqual(scene.qaBattleSummary().ended,[])
+  assert.equal(saveCount(),0)
+})
+
+test('QA field summary detects complete roster exhaustion without inferring army commander or new fates',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('c')
+  press('z');press('ArrowUp');press('ArrowUp');press('c')
+  duelInput(scene,[],1000);press('x');press('x')
+  assert.equal(scene.qaContactResults.length,1)
+  assert.equal(scene.qaContactResults[0].officerFate,'captured')
+  const summary=scene.qaBattleSummary()
+  assert.equal(summary.status,'ended')
+  assert.deepEqual(summary.ended,['attacker'])
+  assert.deepEqual(summary.sides.attacker,{total:1,remaining:0,armyOutcome:null})
+  assert.equal(summary.sides.defender.remaining,2)
+  press('Enter');assert.equal(scene.window,null)
+  press('z');assert.equal(scene.window,'qa-results')
+  press('x');assert.equal(scene.window,null)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
+
+test('QA summary rejects stale roster, and commander defeat retains only recorded individual fate',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  conflict.runtime.commanderPreview={attackerName:'A',defenderName:'C',status:'uncalibrated-preview',applied:false}
+  press('Enter');press('c');press('c')
+  const duel=scene.localDuel.scene
+  duel.px=duel.ex-30;duel.ehp=1
+  duelInput(scene,['x']);duelInput(scene,[],1000);press('x');press('x')
+  const summary=scene.qaBattleSummary()
+  assert.deepEqual(summary.ended,['defender'])
+  assert.deepEqual(summary.sides.defender,{total:2,remaining:0,armyOutcome:'defeated'})
+  assert.equal(scene.qaContactResults.length,1)
+  press('z')
+  conflict.defenderOfficers.push('D')
+  assert.equal(scene.qaBattleSummary(),null)
+  press('ArrowDown');assert.equal(scene.window,null)
+  assert.equal(saveCount(),0)
+})

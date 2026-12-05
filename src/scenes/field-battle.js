@@ -77,6 +77,7 @@ export class FieldBattleScene{
     this.localDuel=null
     // Transient QA result ledger, never part of the strategic runtime/save.
     this.qaContactResults=[]
+    this.qaResultIndex=0
     this.closeActorIndex=0
     this.closeOrderIndex=0
     this.scrollX=0
@@ -132,6 +133,14 @@ export class FieldBattleScene{
     // are supported; do not issue strategic orders against the raw roster.
     if(this.localDuelEnabled()&&this.qaContactResults.length){
       if(key==='p'||key==='P')return
+      if(this.window==='qa-results'){
+        this.updateQaResults(b);return
+      }
+      if(!this.window&&b==='A'){
+        this.qaResultIndex=0
+        this.window='qa-results'
+        this.app.audio.confirm();return
+      }
       if(!this.window&&b==='START'){this.openContactPreview();return}
       if(!this.window&&!['UP','DOWN','LEFT','RIGHT'].includes(b))return
     }
@@ -331,6 +340,59 @@ export class FieldBattleScene{
     const pairs=tacticalPreviewContactPairs(normalizeTacticalPreview(this.conflict,this.runtime.tacticalPreview))
     return pairs.filter(pair=>this.qaUnitAvailable('attacker',pair.attackerName)&&
       this.qaUnitAvailable('defender',pair.defenderName))
+  }
+
+  // A lack of contact is not proof of victory. Only complete, validated
+  // named rosters can establish QA unit exhaustion; no additional fates
+  // or original strategic consequences are inferred from it.
+  qaBattleSummary(){
+    if(!this.localDuelEnabled()||!this.qaContactResults.length||
+      this.app.store.pendingConflict!==this.conflict||this.runtime!==this.conflict.runtime)return null
+    const preview=normalizeTacticalPreview(this.conflict,this.runtime.tacticalPreview)
+    if(!preview)return null
+    const sides={}
+    for(const side of ['attacker','defender']){
+      const units=preview.units.filter(unit=>unit.side===side)
+      const armyResult=this.qaContactResults.find(result=>result.side===side&&result.armyOutcome!==null)
+      const remaining=units.filter(unit=>this.qaUnitAvailable(side,unit.officerName)).length
+      sides[side]={total:units.length,remaining,armyOutcome:armyResult?.armyOutcome??null}
+    }
+    const ended=['attacker','defender'].filter(side=>sides[side].remaining===0)
+    const contacts=this.contactPairs().length
+    return {sides,ended,contacts,status:ended.length?'ended':contacts?'contacts-available':'no-contact'}
+  }
+
+  updateQaResults(button){
+    if(button==='B'||!this.qaBattleSummary()){
+      this.window=null;this.app.audio.cancel();return
+    }
+    if(['UP','DOWN'].includes(button)){
+      this.qaResultIndex=clamp(this.qaResultIndex+(button==='UP'?-1:1),0,this.qaContactResults.length-1)
+      this.app.audio.move()
+    }
+  }
+
+  drawQaResults(){
+    const r=this.app.r,summary=this.qaBattleSummary()
+    r.panel(20,20,280,181,'#050505','#9b6514')
+    r.text('QA 野戰戰果・本次會話',160,30,10,'#efd27d','center')
+    if(!summary){
+      r.text('參戰資料已失效',160,90,9,'#ddd0ad','center')
+    }else{
+      const {attacker,defender}=summary.sides
+      r.text('可用部隊　我 '+attacker.remaining+'/'+attacker.total+'　敵 '+defender.remaining+'/'+defender.total,160,49,8,COLORS.cyan,'center')
+      const label=side=>side==='attacker'?'我軍':'敵軍'
+      const terminal=summary.ended.map(side=>label(side)+(summary.sides[side].armyOutcome?'・總大將結果':'・無可用部隊')).join(' ／ ')
+      r.text(summary.status==='ended'?terminal:summary.status==='contacts-available'?'仍可接戰：'+summary.contacts:'尚有部隊・目前無接觸',160,66,8,'#efd27d','center')
+      const start=Math.max(0,Math.min(this.qaContactResults.length-5,this.qaResultIndex-2))
+      this.qaContactResults.slice(start,start+5).forEach((result,i)=>{
+        const active=start+i===this.qaResultIndex
+        const fate=result.officerFate==='death'?'死亡':result.officerFate==='captured'?'被俘':'退卻'
+        r.text((active?'▶ ':'　')+label(result.side)+' '+result.officerName+'　'+fate,34,84+i*14,8,active?COLORS.cyan:'#ddd0ad')
+      })
+    }
+    r.text('↑↓ 查看記錄　B 返回',160,165,7,COLORS.cyan,'center')
+    r.text('僅 QA・不推定其他武將命運・不保存',160,184,6.5,'#a99d82','center')
   }
 
   // Consume only a completed actual QA duel result, not a hypothetical review.
@@ -1277,10 +1339,13 @@ export class FieldBattleScene{
     r.text(`目前命令：${orderLabel}`,12,196,6.5,'#e8dec4')
     const qaResults=this.localDuelEnabled()?this.qaContactResults:[]
     const endedArmy=qaResults.find(result=>result.armyOutcome!==null)
-    r.text(qaResults.length?'QA 結果 '+qaResults.length+'　方向鍵捲動畫面':'A 戰力　C 命令　方向鍵捲動畫面',308,196,6.2,'#d0c5ad','right')
+    const qaSummary=this.qaBattleSummary()
+    r.text(qaResults.length?'A 戰果 '+qaResults.length+'　方向鍵捲動畫面':'A 戰力　C 命令　方向鍵捲動畫面',308,196,6.2,'#d0c5ad','right')
     const timingHint=qaResults.length
       ?endedArmy?'QA '+(endedArmy.side==='attacker'?'我軍':'敵軍')+'已終止・假設總大將・不保存'
-        :this.contactPairs().length?'QA START 下一接戰・不保存':'QA 無可用接戰・不保存'
+        :qaSummary?.status==='ended'?'QA 一方無可用部隊・A 戰果'
+          :qaSummary?.status==='contacts-available'?'QA START 下一接戰・不保存'
+          :qaSummary?'QA 暫無接觸・A 戰果':'QA 參戰資料失效・不保存'
       :this.runtime.carryoverPending
       ?'30日段落　START 暫定跨月　P 保存'
       :this.runtime.ordersClosed
@@ -1330,6 +1395,7 @@ export class FieldBattleScene{
 
     if(this.window==='officer-roster'||this.window==='officer-status')this.drawOfficerInspection()
     if(this.window==='contact')this.drawContactPreview()
+    if(this.window==='qa-results')this.drawQaResults()
 
     if(this.window==='command'){
       const context=this.commandContext()
