@@ -40,7 +40,7 @@ import {
 } from '../game/field-battle-move.js'
 
 import { tacticalPreviewContacts, tacticalPreviewContactPairs, normalizeTacticalPreview } from '../game/field-tactical-preview.js'
-import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeSquadTargets, closeRetreatAvailable, resumeCloseSquadAfterDuelWithdrawal } from '../game/close-squad-preview.js'
+import { CLOSE_SQUAD_ORDERS, initialCloseSquadPreview, orderCloseSquadPreview, advanceCloseSquadPreview, setCloseEnemyOrder, closeSquadTargets, closeRetreatAvailable, resumeCloseSquadAfterDuelWithdrawal, acknowledgeCloseDuelQaTerminal } from '../game/close-squad-preview.js'
 import { DUEL_MODES } from '../game/duel-parity.js'
 import { DuelScene } from './duel.js'
 import { FIELD_DUEL_OUTCOME_REASONS, fieldDuelOutcomePreview } from '../game/field-duel-outcome-preview.js'
@@ -567,14 +567,21 @@ export class FieldBattleScene{
 
   updateCloseSquads(button){
     const state=this.closeSquads
+    if(state.qaDuelTerminal){
+      if(button==='B'){this.closeSquads=null;this.closeTargetDraft=null;this.duelPrep=null;this.app.audio.cancel()}
+      return
+    }
     if(state.duelContact&&this.duelPrep){
       this.updateDuelPreparation(button)
       return
     }
     if(state.duelContact&&Number.isInteger(state.outcomeReviewIndex)){
       if(button==='B'){
+        const outcome=state.qaDuelReason&&this.localDuelEnabled()
+          ?fieldDuelOutcomePreview(this.conflict,state.duelContact,state.qaDuelReason):null
+        const terminal=outcome?acknowledgeCloseDuelQaTerminal(state,state.duelContact,outcome.reason,outcome.role):state
         const {outcomeReviewIndex,qaDuelReason,...rest}=state
-        this.closeSquads=rest
+        this.closeSquads=terminal===state?rest:terminal
         this.app.audio.cancel()
       }else if(!state.qaDuelReason&&['LEFT','RIGHT','UP','DOWN'].includes(button)){
         const count=FIELD_DUEL_OUTCOME_REASONS.length
@@ -779,7 +786,7 @@ export class FieldBattleScene{
       r.text('全軍：'+(outcome.armyOutcome==='defeated'?'戰敗':outcome.armyOutcome==='officers-captured'?'武將被俘':outcome.role===null?'身份未明・不推定':'不推定'),160,120,8,'#ddd0ad','center')
       r.text('士氣：'+(outcome.moraleEffect==='decrease'?'下降・數值未知':'未判定'),160,137,8,'#ddd0ad','center')
     }else r.text('接戰資料已失效',160,100,9,'#ddd0ad','center')
-    r.text(state.qaDuelReason?'QA 實際模擬結果　B 返回':'方向鍵切換假設結果　B 返回',160,163,7,COLORS.cyan,'center')
+    r.text(state.qaDuelReason?'QA 實際模擬結果　B 確認':'方向鍵切換假設結果　B 返回',160,163,7,COLORS.cyan,'center')
     r.text('唯讀・不執行傷亡、俘虜或戰役結算',160,184,6.5,'#a99d82','center')
   }
 
@@ -795,7 +802,7 @@ export class FieldBattleScene{
     r.text(this.contactPair.attackerName+' ／ '+this.contactPair.defenderName+'　步 '+state.ticks,160,44,7,COLORS.cyan,'center')
     r.strokeRect(31,58,119,78,'#514829',1)
     for(const actor of state.actors){
-      if(actor.exited)continue
+      if(actor.exited||actor.unavailable)continue
       const x=35+actor.x*5.4,y=62+actor.y*5.5
       const selected=actor===state.actors[this.closeActorIndex]
       r.fillRect(x-2,y-2,5,5,selected?COLORS.cyan:'#ddd0ad')
@@ -805,13 +812,21 @@ export class FieldBattleScene{
       const x=35+squad.x*5.4,y=62+squad.y*5.5
       r.strokeRect(x-2,y-2,5,5,'#b75f52',1)
     }
-    if(!state.enemy.exited)r.fillRect(35+state.enemy.x*5.4-2,62+state.enemy.y*5.5-2,5,5,'#b75f52')
+    if(!state.enemy.exited&&!state.enemy.unavailable)r.fillRect(35+state.enemy.x*5.4-2,62+state.enemy.y*5.5-2,5,5,'#b75f52')
     const start=Math.max(0,Math.min(state.actors.length-5,this.closeActorIndex-2))
     state.actors.slice(start,start+5).forEach((actor,i)=>{
       const active=start+i===this.closeActorIndex
-      const label=actor.exited?'已離場':CLOSE_SQUAD_ORDERS.find(o=>o.id===actor.order).label
+      const label=actor.unavailable==='death'?'陣亡':actor.unavailable==='captured'?'被俘':actor.exited?'已離場':CLOSE_SQUAD_ORDERS.find(o=>o.id===actor.order).label
       r.text((active?'▶ ':'　')+actor.label+' '+label,157,59+i*14,7,active?COLORS.cyan:'#ddd0ad')
     })
+    if(state.qaDuelTerminal){
+      const outcome=state.qaDuelTerminal
+      r.text('QA '+outcome.officerName+'・'+(outcome.officerFate==='death'?'陣亡':'被俘'),160,146,9,COLORS.cyan,'center')
+      r.text(outcome.armyOutcome==='defeated'?'全軍戰敗・假設身份':outcome.armyOutcome==='officers-captured'?'全軍武將被俘・假設身份':outcome.unitOutcome==='defeated'?'部隊戰敗':'部隊結果未校準',160,161,8,'#efd27d','center')
+      r.text('其餘小隊去向未知・不改寫存檔',160,174,7,'#a99d82','center')
+      r.text('B 返回接戰準備',160,188,7,'#a99d82','center')
+      return
+    }
     if(state.retreatComplete){
       r.text((state.duelWithdrawal?.side==='defender'?'敵將':'我將')+'已離場・部隊退卻演練完成',160,146,9,COLORS.cyan,'center')
       r.text('不計士氣、兵力或戰役結果',160,164,7,'#a99d82','center')

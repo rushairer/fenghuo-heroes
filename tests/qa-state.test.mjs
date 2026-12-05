@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { GameStore } from '../src/game/store.js'
+import { prepareVisualQaStore } from '../src/game/qa-fixtures.js'
+import { FieldBattleScene } from '../src/scenes/field-battle.js'
 import {
   VISUAL_QA_STATES,
   applyVisualQaState,
@@ -33,6 +36,7 @@ test('visual QA state catalog covers setup, strategy, march, siege and duel scre
     'field-battle-formation-review',
     'field-battle-active',
     'field-battle-move',
+    'field-battle-duel',
     'siege-speed',
     'siege-formation',
     'siege-formation-review',
@@ -52,6 +56,7 @@ test('QA states resolve to deterministic initial scenes',()=>{
   assert.equal(initialSceneForVisualQa('march-compose'),'strategy')
   assert.equal(initialSceneForVisualQa('inspection-develop'),'strategy')
   assert.equal(initialSceneForVisualQa('field-battle-active'),'field-battle')
+  assert.equal(initialSceneForVisualQa('field-battle-duel'),'field-battle')
   assert.equal(initialSceneForVisualQa('siege-speed'),'siege')
   assert.equal(initialSceneForVisualQa('duel-weapon'),'duel')
   assert.equal(initialSceneForVisualQa('duel-mode'),'duel')
@@ -359,4 +364,18 @@ test('defense QA opens the recurring draft in the military category',()=>{
   assert.equal(app.scene.category,'military')
   assert.equal(app.scene.actionDraft.commandId,'defense')
   assert.equal(app.store.state.inspectionCategory,'military')
+})
+
+test('field duel visual QA bootstraps an actual frozen named contact with isolated storage',()=>{
+  const qa='field-battle-duel'
+  const store=new GameStore(storageForVisualQa(qa,{setItem(){throw Error('unexpected write')}}))
+  store.newGame({scenarioYear:189,humanFactions:['liu']})
+  assert.equal(prepareVisualQaStore(store,qa),true)
+  const app={qa,store,audio:{confirm(){},move(){},cancel(){},alert(){}},go(){throw Error('unexpected transition')}}
+  app.scene=new FieldBattleScene(app)
+  const before=structuredClone(store.state.cities)
+  assert.equal(applyVisualQaState(app,qa),true)
+  assert.deepEqual(app.scene.closeSquads.duelContact,{attackerName:'測試我將',defenderName:'測試敵將'})
+  assert.equal(app.scene.beginLocalDuel(),true)
+  assert.deepEqual(store.state.cities,before)
 })

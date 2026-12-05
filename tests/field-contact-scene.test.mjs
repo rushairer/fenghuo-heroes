@@ -506,6 +506,12 @@ test('QA opponent retreat and surrender use the actual simulated reason, not a s
       const result=scene.closeSquads
       press('ArrowDown');press('Enter');assert.equal(scene.closeSquads,result)
       press('x');assert.equal(scene.closeSquads.qaDuelReason,undefined)
+      assert.equal(scene.closeSquads.qaDuelTerminal.officerFate,'captured')
+      assert.equal(scene.closeSquads.actors[0].unavailable,'captured')
+      assert.equal(scene.closeSquads.duelContact,null)
+      const ended=scene.closeSquads
+      press('Enter');press('c');press('z');assert.equal(scene.closeSquads,ended)
+      press('x');assert.equal(scene.closeSquads,null)
     }
     assert.deepEqual(conflict,before)
     assert.equal(saveCount(),0)
@@ -522,5 +528,30 @@ test('QA duel launch is gated by both fixture and route; stale field contact dro
   press('c')
   assert.equal(scene.localDuel,null)
   assert.equal(scene.closeSquads,null)
+  assert.equal(saveCount(),0)
+})
+
+test('QA lethal strike ends the named local unit without changing other actors or campaign',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  conflict.runtime.commanderPreview={attackerName:'A',defenderName:'C',status:'uncalibrated-preview',applied:false}
+  const before=structuredClone(conflict),frozen=scene.closeSquads
+  press('Enter');press('c');press('c')
+  const duel=scene.localDuel.scene
+  duel.px=duel.ex-30;duel.ehp=1
+  duelInput(scene,['x'])
+  assert.equal(duel.resultReason,'enemy-defeated')
+  duelInput(scene,[],1000)
+  assert.equal(scene.closeSquads.qaDuelReason,'enemy-defeated')
+  press('x')
+  const ended=scene.closeSquads
+  assert.equal(ended.qaDuelTerminal.officerFate,'death')
+  assert.equal(ended.qaDuelTerminal.unitOutcome,'defeated')
+  assert.equal(ended.qaDuelTerminal.armyOutcome,'defeated')
+  assert.equal(ended.enemy.unavailable,'death')
+  assert.deepEqual(ended.actors,frozen.actors)
+  assert.equal(ended.ticks,frozen.ticks)
+  press('Enter');press('z');press('c');assert.equal(scene.closeSquads,ended)
+  press('x');assert.equal(scene.closeSquads,null)
+  assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })

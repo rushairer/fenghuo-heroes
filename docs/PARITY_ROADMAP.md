@@ -685,3 +685,9 @@ Production named-roster composition now supports integer allocations including t
 
 - [x] Dedicated `?qa=field-battle-duel` opens a throwaway named commander contact. START enters the existing playable manual/automatic duel with synthetic weapons and stamina, using a detached conflict and no save interface. B at weapon selection restores the exact frozen contact. The actual simulator terminal reason returns once: either withdrawal resumes the existing local exit, while defeat/capture/persuasion remain a fixed read-only result. Non-QA contacts cannot launch the simulator; stale contacts discard it.
 - [ ] This is an executable end-to-end QA integration, not verified target-edition combat. Synthetic names, controls, stamina, damage, enemy decisions and timing are engineering choices. No original evidence, live campaign settlement, or canonical activation changed. Direct Chinese-edition measurements remain necessary.
+
+
+### Named duel terminal unit state in isolated QA (2026-12-05)
+
+- [x] Acknowledge a simulated depletion or surrender result once in the local close battle, retain the named officer fate, mark only that commander unavailable, and freeze the encounter. Show the qualitative unit/army result using the existing explicitly hypothetical role; leave the remaining squads and all strategic state unchanged. B returns to preparation after the terminal panel. Persuasion remains read-only because edition wording differs. Repair the QA route catalog expectation and add an actual fixture-to-scene bootstrap regression.
+- [ ] The terminal acknowledgement, visual removal, and freeze are QA conventions only. The original disposition of other squads, actual army identity, death/capture ledger, victory and settlement are still uncalibrated. No canonical activation or campaign writes.

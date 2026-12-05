@@ -13,7 +13,7 @@ export const CLOSE_SQUAD_ORDERS=Object.freeze([
 export const CLOSE_RETREAT_PREVIEW_DELAY=1
 const limits={x:20,y:12}
 export function closeRetreatAvailable(state){
-  return !!state&&!state.duelContact&&!state.retreatComplete&&state.ticks>=CLOSE_RETREAT_PREVIEW_DELAY
+  return !!state&&!state.qaDuelTerminal&&!state.duelContact&&!state.retreatComplete&&state.ticks>=CLOSE_RETREAT_PREVIEW_DELAY
 }
 const enemy={x:17,y:6}
 const clamp=(value,max)=>Math.max(0,Math.min(max,value))
@@ -50,12 +50,12 @@ export function initialCloseSquadPreview(conflict,plan,pair,defenderPlan=null){
 }
 
 export function closeSquadTargets(state){
-  if(!state?.enemy)return []
+  if(!state?.enemy||state.qaDuelTerminal)return []
   return [{...state.enemy,id:'enemy-officer',label:state.enemy.officerName,type:'officer'},...(state.enemySquads??[])]
 }
 
 export function orderCloseSquadPreview(state,actorId,order,targetId=null){
-  if(!state||state.duelContact||state.duelWithdrawal||state.retreatComplete||!CLOSE_SQUAD_ORDERS.some(row=>row.id===order)||
+  if(!state||state.qaDuelTerminal||state.duelContact||state.duelWithdrawal||state.retreatComplete||!CLOSE_SQUAD_ORDERS.some(row=>row.id===order)||
     !state.actors.some(actor=>actor.id===actorId&&!actor.exited))return state
   if(order==='retreat'&&!closeRetreatAvailable(state))return state
   if(order==='target'&&!closeSquadTargets(state).some(target=>target.id===targetId))return state
@@ -69,7 +69,7 @@ export function orderCloseSquadPreview(state,actorId,order,targetId=null){
 // Optional deterministic opponent behavior for rehearsal only. It is not
 // a claim about original enemy AI; only explicitly configured squads move.
 export function setCloseEnemyOrder(state,order){
-  if(!state||state.duelContact||state.duelWithdrawal||state.retreatComplete||!['hold','approach'].includes(order)||
+  if(!state||state.qaDuelTerminal||state.duelContact||state.duelWithdrawal||state.retreatComplete||!['hold','approach'].includes(order)||
     (state.enemyOrder??'hold')===order)return state
   return {...state,enemyOrder:order}
 }
@@ -80,7 +80,7 @@ export function setCloseEnemyOrder(state,order){
  // holds during this local exit rehearsal (not a claim about original AI).
 export function resumeCloseSquadAfterDuelWithdrawal(state,pair,side='attacker'){
   const contact=state?.duelContact
-  if(!['attacker','defender'].includes(side)||!contact||state.retreatComplete||state.duelWithdrawal||!pair||
+  if(!['attacker','defender'].includes(side)||!contact||state.qaDuelTerminal||state.retreatComplete||state.duelWithdrawal||!pair||
     contact.attackerName!==pair.attackerName||contact.defenderName!==pair.defenderName||
     !closeRetreatAvailable({...state,duelContact:null}))return state
   const commander=state.actors.find(actor=>actor.type==='officer'&&!actor.exited)
@@ -120,7 +120,7 @@ function squadContacts(before,actors,enemy,enemySquads){
 }
 
 export function advanceCloseSquadPreview(state){
-  if(!state||state.duelContact||state.retreatComplete)return state
+  if(!state||state.qaDuelTerminal||state.duelContact||state.retreatComplete)return state
   const actors=state.actors.map(actor=>{
     if(actor.exited)return actor
     let {x,y}=actor
@@ -156,4 +156,23 @@ export function advanceCloseSquadPreview(state){
     ?{...squad,...approach(squad,priorCommander)}:squad)??null
   return {...state,ticks:state.ticks+1,actors,enemy,enemySquads,duelContact,retreatComplete,
     squadContacts:state.duelWithdrawal?[]:squadContacts(state,actors,enemy,enemySquads)}
+}
+
+// Local QA terminal state only. Keep every other actor and all troop counts
+// unchanged: capture/defeat disposition of the remaining squads is unknown.
+export function acknowledgeCloseDuelQaTerminal(state,pair,reason,role=null){
+  const contact=state?.duelContact
+  if(!contact||!pair||state.qaDuelTerminal||state.retreatComplete||state.duelWithdrawal||
+    contact.attackerName!==pair.attackerName||contact.defenderName!==pair.defenderName||
+    state.qaDuelReason!==reason)return state
+  const outcome=duelOutcomeProjection(reason,role)
+  if(!outcome||!['death','captured'].includes(outcome.officerFate))return state
+  const commander=state.actors.find(actor=>actor.type==='officer'&&!actor.exited)
+  if(!commander||commander.label!==pair.attackerName||state.enemy?.officerName!==pair.defenderName)return state
+  const {outcomeReviewIndex,qaDuelReason,...rest}=state
+  return {...rest,duelContact:null,squadContacts:[],enemyOrder:'hold',
+    qaDuelTerminal:Object.freeze({...outcome,officerName:pair[outcome.side+'Name']}),
+    actors:outcome.side==='attacker'?state.actors.map(actor=>actor===commander
+      ?{...actor,unavailable:outcome.officerFate}:actor):state.actors,
+    enemy:outcome.side==='defender'?{...state.enemy,unavailable:outcome.officerFate}:state.enemy}
 }
