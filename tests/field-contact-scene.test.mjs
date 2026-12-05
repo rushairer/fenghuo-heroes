@@ -14,7 +14,7 @@ function fixture(speed='normal',ordersClosed=false){
   const store={pendingConflict:conflict,save(){saves++}}
   const app={store,audio:{confirm(){},move(){},cancel(){},alert(){}},go(){throw Error('unexpected scene change')}}
   const scene=new FieldBattleScene(app)
-  return {scene,conflict,saveCount:()=>saves,press:key=>scene.update(0,{consume:()=>key})}
+  return {scene,conflict,saveCount:()=>saves,press:key=>duelInput(scene,[key])}
 }
 
 test('normal contact selects named pair and formation without mutating campaign',()=>{
@@ -462,8 +462,9 @@ function frozenQaDuel(){
   return h
 }
 function duelInput(scene,keys=[],dt=0){
+  // Match Input.consume(): each key is delivered once, then null.
   const queued=[...keys]
-  scene.update(dt,{consume:()=>queued.shift(),isDown:()=>false})
+  scene.update(dt,{consume:()=>queued.shift()??null,isDown:()=>false})
 }
 test('dedicated QA duel cancellation and real simulated withdrawal return to the same close combat',()=>{
   const {scene,conflict,press,saveCount}=frozenQaDuel()
