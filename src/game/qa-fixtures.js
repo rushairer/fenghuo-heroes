@@ -110,7 +110,8 @@ export function prepareVisualQaStore(store, qaState) {
     }
     if(qaState==='field-battle-duel'){
       army.officerNames=['測試我將']
-      enemy.officerNames=['測試敵將']
+      enemy.officerNames=['測試敵將','測試敵將二']
+      enemy.officerCount=enemy.officerNames.length
     }
     armies.push(enemy)
     army.status='engaged'

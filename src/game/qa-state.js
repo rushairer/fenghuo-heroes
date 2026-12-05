@@ -148,12 +148,13 @@ export function applyVisualQaState(app, qaState) {
         ?{...draft,phase:'review'}:draft
       scene.window=null
     }else if(qaState==='field-battle-duel'){
-      const a=scene.conflict.attackerOfficers[0],b=scene.conflict.defenderOfficers[0]
-      if(!a||!b)return false
+      const a=scene.conflict.attackerOfficers[0],b=scene.conflict.defenderOfficers[0],c=scene.conflict.defenderOfficers[1]
+      if(!a||!b||!c)return false
       scene.runtime.formationPlan=normalizeFormationPlan(scene.conflict,{rows:[{officerName:a,infantry:1,cavalry:0,archers:0}]})
       scene.runtime.tacticalPreview={status:'engineering-preview',units:[
         {side:'attacker',officerName:a,position:{x:80,y:96},target:null},
         {side:'defender',officerName:b,position:{x:88,y:96},target:null},
+        {side:'defender',officerName:c,position:{x:112,y:96},target:null},
       ]}
       scene.window=null
       if(!scene.openContactPreview())return false

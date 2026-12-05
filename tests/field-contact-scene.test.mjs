@@ -684,3 +684,53 @@ test('QA summary rejects stale roster, and commander defeat retains only recorde
   press('ArrowDown');assert.equal(scene.window,null)
   assert.equal(saveCount(),0)
 })
+
+test('QA no-contact continuation approaches a surviving enemy and completes another duel without moving campaign units',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  conflict.runtime.tacticalPreview.units[1].position={x:112,y:96}
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('c')
+  let duel=scene.localDuel.scene
+  duel.px=duel.ex-30;duel.ehp=1
+  duelInput(scene,['x']);duelInput(scene,[],1000);press('x');press('x')
+  assert.equal(scene.qaBattleSummary().status,'no-contact')
+  for(let i=0;i<3;i++)press('Enter')
+  assert.equal(scene.qaBattleSummary().status,'contacts-available')
+  assert.deepEqual(scene.contactPairs(),[{attackerName:'A',defenderName:'B'}])
+  assert.equal(scene.contactConflict().runtime.tacticalPreview.units[0].position.x,104)
+  assert.deepEqual(conflict,before)
+  press('Enter');press('c');press('c');press('c')
+  press('ArrowLeft');press('c')
+  for(let i=0;i<15;i++)press('Enter')
+  assert.deepEqual(scene.closeSquads.duelContact,{attackerName:'A',defenderName:'B'})
+  press('Enter');press('c');press('c')
+  duel=scene.localDuel.scene
+  duel.px=duel.ex-30;duel.ehp=1
+  duelInput(scene,['x']);duelInput(scene,[],1000);press('x');press('x')
+  assert.equal(scene.qaContactResults.length,2)
+  assert.deepEqual(scene.qaBattleSummary().ended,['defender'])
+  const ended=scene.qaMovement
+  press('Enter')
+  assert.equal(scene.qaMovement,ended)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
+test('QA approach overlay fails closed when the underlying positions change',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  conflict.runtime.tacticalPreview.units[1].position={x:112,y:96}
+  press('Enter');press('c');press('c')
+  const duel=scene.localDuel.scene
+  duel.px=duel.ex-30;duel.ehp=1
+  duelInput(scene,['x']);duelInput(scene,[],1000);press('x');press('x')
+  press('Enter')
+  const movement=scene.qaMovement
+  assert.ok(movement)
+  conflict.runtime.tacticalPreview.units[1].position={x:120,y:96}
+  const before=structuredClone(conflict)
+  assert.equal(scene.qaBattleSummary(),null)
+  assert.deepEqual(scene.contactPairs(),[])
+  press('Enter')
+  assert.equal(scene.qaMovement,movement)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})

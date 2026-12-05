@@ -34,6 +34,7 @@ import {
   transitionFormationDraft,
 } from '../game/battle-formation.js'
 import {
+  FIELD_MOVE_GRID,
   fieldMoveOfficers,
   initialFieldMoveDraft,
   transitionFieldMoveDraft,
@@ -78,6 +79,7 @@ export class FieldBattleScene{
     // Transient QA result ledger, never part of the strategic runtime/save.
     this.qaContactResults=[]
     this.qaResultIndex=0
+    this.qaMovement=null
     this.closeActorIndex=0
     this.closeOrderIndex=0
     this.scrollX=0
@@ -141,7 +143,10 @@ export class FieldBattleScene{
         this.window='qa-results'
         this.app.audio.confirm();return
       }
-      if(!this.window&&b==='START'){this.openContactPreview();return}
+      if(!this.window&&b==='START'){
+        if(!this.openContactPreview())this.advanceQaContact()
+        return
+      }
       if(!this.window&&!['UP','DOWN','LEFT','RIGHT'].includes(b))return
     }
     // Never interpret Esc/B as a strategic battle cancellation. P is an
@@ -336,8 +341,49 @@ export class FieldBattleScene{
       result.side===side&&(result.armyOutcome!==null||result.officerName===name))
   }
 
+  // The QA movement overlay is never written into conflict.runtime. Reject
+  // it if the underlying roster, positions or encounter identity changes.
+  contactConflict(){
+    if(!this.qaMovement)return this.conflict
+    if(!this.localDuelEnabled()||this.app.store.pendingConflict!==this.conflict||
+      this.runtime!==this.conflict.runtime)return null
+    const raw=normalizeTacticalPreview(this.conflict,this.runtime.tacticalPreview)
+    if(!raw||JSON.stringify(raw)!==this.qaMovement.base)return null
+    return {...this.conflict,runtime:{...this.runtime,tacticalPreview:this.qaMovement.preview}}
+  }
+
+  // Explicit, deterministic QA step only: move the nearest surviving
+  // attacker one grid cell toward a surviving defender, with roster-order
+  // tie breaking. No original movement rate, AI or campaign clock implied.
+  advanceQaContact(){
+    if(this.window||this.phase!=='battle'||this.runtime.ordersClosed||this.runtime.carryoverPending||
+      !['normal','fast'].includes(this.runtime.speed)||this.qaBattleSummary()?.status!=='no-contact')return false
+    const context=this.contactConflict()
+    const raw=normalizeTacticalPreview(this.conflict,this.runtime.tacticalPreview)
+    const next=normalizeTacticalPreview(context,context?.runtime.tacticalPreview)
+    if(!raw||!next)return false
+    const active=next.units.filter(u=>this.qaUnitAvailable(u.side,u.officerName))
+    let best=null
+    for(const a of active.filter(u=>u.side==='attacker')){
+      for(const b of active.filter(u=>u.side==='defender')){
+        const distance=Math.abs(a.position.x-b.position.x)+Math.abs(a.position.y-b.position.y)
+        if(!best||distance<best.distance)best={a,b,distance}
+      }
+    }
+    if(!best)return false
+    const a=best.a.position,b=best.b.position
+    if(a.x!==b.x)a.x+=Math.sign(b.x-a.x)*FIELD_MOVE_GRID.step
+    else if(a.y!==b.y)a.y+=Math.sign(b.y-a.y)*FIELD_MOVE_GRID.step
+    else return false
+    best.a.target=null
+    this.qaMovement={base:JSON.stringify(raw),preview:next}
+    this.app.audio.move()
+    return true
+  }
+
   contactPairs(){
-    const pairs=tacticalPreviewContactPairs(normalizeTacticalPreview(this.conflict,this.runtime.tacticalPreview))
+    const context=this.contactConflict()
+    const pairs=tacticalPreviewContactPairs(normalizeTacticalPreview(context,context?.runtime.tacticalPreview))
     return pairs.filter(pair=>this.qaUnitAvailable('attacker',pair.attackerName)&&
       this.qaUnitAvailable('defender',pair.defenderName))
   }
@@ -348,7 +394,8 @@ export class FieldBattleScene{
   qaBattleSummary(){
     if(!this.localDuelEnabled()||!this.qaContactResults.length||
       this.app.store.pendingConflict!==this.conflict||this.runtime!==this.conflict.runtime)return null
-    const preview=normalizeTacticalPreview(this.conflict,this.runtime.tacticalPreview)
+    const context=this.contactConflict()
+    const preview=normalizeTacticalPreview(context,context?.runtime.tacticalPreview)
     if(!preview)return null
     const sides={}
     for(const side of ['attacker','defender']){
@@ -405,7 +452,7 @@ export class FieldBattleScene{
     if(!reason)return false
     const pair=this.contactPair
     if(!this.contactPairs().some(p=>p.attackerName===pair.attackerName&&p.defenderName===pair.defenderName))return false
-    const outcome=fieldDuelOutcomePreview(this.conflict,pair,reason)
+    const outcome=fieldDuelOutcomePreview(this.contactConflict(),pair,reason)
     if(!outcome)return false
     if(state.qaDuelTerminal){
       if(!['death','captured'].includes(outcome.officerFate)||
@@ -619,7 +666,7 @@ export class FieldBattleScene{
     return this.localDuelEnabled()&&this.app.store.pendingConflict===this.conflict&&
       this.runtime===this.conflict.runtime&&this.window==='contact'&&
       this.closeSquads===session.frozen&&this.contactFormation?.speed===this.runtime.speed&&
-      !!fieldDuelOutcomePreview(this.conflict,session.pair,'retreat')
+      !!fieldDuelOutcomePreview(this.contactConflict(),session.pair,'retreat')
   }
 
   discardLocalDuel(){
@@ -652,7 +699,7 @@ export class FieldBattleScene{
     this.localDuel=null
     const reason=session.scene.resultReason
     if(!reason)return // B during weapon selection: restore the frozen contact.
-    const outcome=fieldDuelOutcomePreview(this.conflict,session.pair,reason)
+    const outcome=fieldDuelOutcomePreview(this.contactConflict(),session.pair,reason)
     if(!outcome)return
     if(outcome.returnToUnitCombat){
       const next=resumeCloseSquadAfterDuelWithdrawal(session.frozen,session.pair,outcome.side)
@@ -684,7 +731,7 @@ export class FieldBattleScene{
     if(state.duelContact&&Number.isInteger(state.outcomeReviewIndex)){
       if(button==='B'){
         const outcome=state.qaDuelReason&&this.localDuelEnabled()
-          ?fieldDuelOutcomePreview(this.conflict,state.duelContact,state.qaDuelReason):null
+          ?fieldDuelOutcomePreview(this.contactConflict(),state.duelContact,state.qaDuelReason):null
         const terminal=outcome?acknowledgeCloseDuelQaTerminal(state,state.duelContact,outcome.reason,outcome.role):state
         const {outcomeReviewIndex,qaDuelReason,...rest}=state
         this.closeSquads=terminal===state?rest:terminal
@@ -881,7 +928,7 @@ export class FieldBattleScene{
 
   drawDuelOutcomeReview(){
     const r=this.app.r,state=this.closeSquads
-    const outcome=fieldDuelOutcomePreview(this.conflict,state.duelContact,
+    const outcome=fieldDuelOutcomePreview(this.contactConflict(),state.duelContact,
       FIELD_DUEL_OUTCOME_REASONS[state.outcomeReviewIndex])
     r.panel(20,20,280,181,'#050505','#9b6514')
     r.text(state.qaDuelReason?'一騎討戰果・QA 模擬':'一騎討戰果・假設演練',160,30,10,'#efd27d','center')
@@ -1309,14 +1356,14 @@ export class FieldBattleScene{
     const offsetY=this.window==='move-destination'?0:this.scrollY*3
     r.fillRect(0,0,320,190,'#82734e')
     r.line(0,109+offsetY,320,89+offsetY,'#514829',2,.65)
-    const preview=this.runtime.tacticalPreview
+    const preview=this.qaMovement?this.contactConflict()?.runtime.tacticalPreview:this.runtime.tacticalPreview
     if(preview){
       const contacts=new Set(this.localDuelEnabled()&&this.qaContactResults.length
         ?this.contactPairs().map(pair=>pair.attackerName):tacticalPreviewContacts(preview)),index={attacker:0,defender:0}
       for(const unit of preview.units){
         if(!this.qaUnitAvailable(unit.side,unit.officerName))continue
         const own=unit.side==='attacker',x=unit.position.x+offsetX,y=unit.position.y+offsetY
-        if(own&&unit.target)r.line(x,y,unit.target.x+offsetX,unit.target.y+offsetY,'#ead48e',.7,.6)
+        if(own&&unit.target&&!this.qaMovement)r.line(x,y,unit.target.x+offsetX,unit.target.y+offsetY,'#ead48e',.7,.6)
         drawBattleMapMarker(r,{x,y,color:own?(af?.color??'#587cc7'):(df?.color??'#b75f52'),label:(own?'我':'敵')+(++index[unit.side])})
         if(own&&contacts.has(unit.officerName))r.strokeRect(x-9,y-10,18,20,COLORS.cyan,1)
       }
@@ -1345,7 +1392,7 @@ export class FieldBattleScene{
       ?endedArmy?'QA '+(endedArmy.side==='attacker'?'我軍':'敵軍')+'已終止・假設總大將・不保存'
         :qaSummary?.status==='ended'?'QA 一方無可用部隊・A 戰果'
           :qaSummary?.status==='contacts-available'?'QA START 下一接戰・不保存'
-          :qaSummary?'QA 暫無接觸・A 戰果':'QA 參戰資料失效・不保存'
+          :qaSummary?'QA 暫無接觸・START 接近一步':'QA 參戰資料失效・不保存'
       :this.runtime.carryoverPending
       ?'30日段落　START 暫定跨月　P 保存'
       :this.runtime.ordersClosed

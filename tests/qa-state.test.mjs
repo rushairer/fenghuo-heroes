@@ -376,6 +376,8 @@ test('field duel visual QA bootstraps an actual frozen named contact with isolat
   const before=structuredClone(store.state.cities)
   assert.equal(applyVisualQaState(app,qa),true)
   assert.deepEqual(app.scene.closeSquads.duelContact,{attackerName:'測試我將',defenderName:'測試敵將'})
+  assert.deepEqual(store.pendingConflict.defenderOfficers,['測試敵將','測試敵將二'])
+  assert.equal(app.scene.contactPairs().length,1)
   assert.equal(app.scene.beginLocalDuel(),true)
   assert.deepEqual(store.state.cities,before)
 })
