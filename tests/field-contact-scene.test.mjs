@@ -848,3 +848,89 @@ test('hypothetical persuasion cannot mark an officer unavailable or enter the QA
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
+
+
+function preBattleQaChallenge(speed='normal'){
+  const h=fixture(speed)
+  h.scene.app.qa='field-battle-duel'
+  h.conflict.qaFixture=true
+  h.conflict.runtime.formationPlan={rows:[{officerName:'A',infantry:1,cavalry:0,archers:0}]}
+  h.scene.runtime=h.conflict.runtime
+  h.press('Enter');h.press('z');h.press('c')
+  return h
+}
+
+test('pre-battle QA challenge refusal and weapon cancellation retain the correct branch at both speeds',()=>{
+  for(const speed of ['normal','fast']){
+    const {scene,conflict,press,saveCount}=preBattleQaChallenge(speed)
+    const before=structuredClone(conflict)
+    press('ArrowRight');press('c')
+    assert.ok(scene.localDuel)
+    assert.equal(scene.closeSquads,null)
+    assert.equal(scene.contactFormation,null)
+    press('x')
+    assert.equal(scene.localDuel,null)
+    assert.equal(scene.duelChallenge.accept,true)
+    press('ArrowRight');press('c')
+    assert.equal(scene.duelChallenge,null)
+    assert.equal(scene.contactFormation.phase,speed==='normal'?'formation':'blocked')
+    assert.deepEqual(conflict,before)
+    assert.equal(saveCount(),0)
+  }
+})
+
+test('actual pre-battle QA surrender records one named outcome and keeps the other contact',()=>{
+  for(const speed of ['normal','fast']){
+    const {scene,conflict,press,saveCount}=preBattleQaChallenge(speed)
+    const before=structuredClone(conflict)
+    press('ArrowRight');press('c');press('c');press('c')
+    press('s');duelInput(scene,[],1000)
+    assert.equal(scene.duelChallenge.qaOutcome.reason,'enemy-surrender')
+    assert.equal(scene.qaContactResults.length,0)
+    press('ArrowDown');press('c')
+    assert.equal(scene.duelChallenge.qaOutcome.reason,'enemy-surrender')
+    press('x')
+    assert.equal(scene.qaContactResults.length,1)
+    assert.equal(scene.qaContactResults[0].officerName,'B')
+    assert.deepEqual(scene.contactPairs(),[{attackerName:'A',defenderName:'C'}])
+    press('x')
+    assert.equal(scene.qaContactResults.length,1)
+    assert.deepEqual(conflict,before)
+    assert.equal(saveCount(),0)
+  }
+})
+
+test('pre-battle QA withdrawal needs completed local exit and never writes campaign data',()=>{
+  for(const side of ['attacker','defender']){
+    const {scene,conflict,press,saveCount}=preBattleQaChallenge('fast')
+    const before=structuredClone(conflict)
+    press('ArrowRight');press('c');press('c');press('c')
+    if(side==='attacker'){press('z');press('ArrowUp');press('c')}
+    else press('r')
+    duelInput(scene,[],1000)
+    assert.equal(scene.duelChallenge.qaExit.duelWithdrawal.side,side)
+    assert.equal(scene.duelChallenge.qaExit.ticks,0)
+    for(let i=0;i<7;i++)press('Enter')
+    assert.equal(scene.duelChallenge.qaExit.retreatComplete,true)
+    press('x')
+    assert.equal(scene.qaContactResults.length,1)
+    assert.equal(scene.qaContactResults[0].side,side)
+    assert.deepEqual(conflict,before)
+    assert.equal(saveCount(),0)
+  }
+})
+
+test('pre-battle QA early withdrawal cancellation and stale challenge cannot record results',()=>{
+  for(const stale of [false,true]){
+    const {scene,conflict,press,saveCount}=preBattleQaChallenge()
+    press('ArrowRight');press('c');press('c');press('c')
+    press('r');duelInput(scene,[],1000)
+    if(stale)scene.runtime.tacticalPreview.units[1].position={x:160,y:96}
+    const before=structuredClone(conflict)
+    press('x')
+    assert.equal(scene.duelChallenge,null)
+    assert.equal(scene.qaContactResults.length,0)
+    assert.deepEqual(conflict,before)
+    assert.equal(saveCount(),0)
+  }
+})

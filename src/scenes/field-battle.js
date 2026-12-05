@@ -459,8 +459,17 @@ export class FieldBattleScene{
         outcome.officerName!==state.qaDuelTerminal.officerName||
         outcome.role!==state.qaDuelTerminal.role)return false
     }else if(!outcome.returnToUnitCombat||state.duelWithdrawal.side!==outcome.side)return false
+    return this.recordQaOutcome(pair,outcome)
+  }
+
+  recordQaOutcome(pair,outcome){
+    if(!this.localDuelEnabled()||this.app.store.pendingConflict!==this.conflict||
+      this.runtime!==this.conflict.runtime||this.phase!=='battle'||
+      !this.contactPairs().some(p=>p.attackerName===pair.attackerName&&p.defenderName===pair.defenderName))return false
+    const current=fieldDuelOutcomePreview(this.contactConflict(),pair,outcome.reason)
+    if(!current||JSON.stringify(current)!==JSON.stringify(outcome))return false
     this.qaContactResults=[...this.qaContactResults,Object.freeze({
-      ...outcome,pair:Object.freeze({...pair}),
+      ...current,pair:Object.freeze({...pair}),
     })]
     this.discardLocalDuel()
     this.contactIndex=0
@@ -560,6 +569,10 @@ export class FieldBattleScene{
   // unit combat. Both roles are explicitly rehearsed; no AI decision is inferred.
   updateDuelChallenge(button){
     const draft=this.duelChallenge
+    if(draft.qaOutcome){
+      this.updateChallengeQaOutcome(button,draft)
+      return
+    }
     if(button==='B'){
       if(draft.phase==='response')this.duelChallenge={...draft,phase:'challenger',accept:false}
       else this.duelChallenge=null
@@ -584,6 +597,10 @@ export class FieldBattleScene{
       this.duelChallenge=null
       this.app.audio.confirm();return
     }
+    if(this.localDuelEnabled()){
+      if(!this.beginChallengeDuel(draft))this.app.audio.alert()
+      return
+    }
     const review=fieldDuelPreparation(this.conflict,this.app.store,draft.pair)
     if(!review){this.app.audio.alert();return}
     this.duelPrep=initialDuelPreparationPreview(review)
@@ -596,6 +613,17 @@ export class FieldBattleScene{
     r.text('一騎討挑戰・工程演練',160,36,10,'#efd27d','center')
     const a=draft.pair.attackerName,b=draft.pair.defenderName
     r.text(a+' ／ '+b,160,57,9,COLORS.cyan,'center')
+    if(draft.qaOutcome){
+      const outcome=draft.qaOutcome,exit=draft.qaExit
+      r.text('QA '+outcome.officerName+'・'+outcome.label,160,82,8,COLORS.cyan,'center')
+      r.text(outcome.armyOutcome?'假設總大將・全軍結果':'僅記錄該將・不推定其他命運',160,102,7,'#ddd0ad','center')
+      if(exit){
+        r.text(exit.retreatComplete?'退卻完成':'退卻步數 '+exit.ticks,160,124,8,'#efd27d','center')
+        r.text(exit.retreatComplete?'B 確認戰果':'START 退卻一步　B 放棄演練',160,155,7,'#a99d82','center')
+      }else r.text('B 確認戰果',160,155,7,'#a99d82','center')
+      r.text('僅 QA・不變更戰略狀態',160,177,6,'#a99d82','center')
+      return
+    }
     if(draft.phase==='challenger'){
       r.text('選擇提出挑戰的一方',160,79,8,'#ddd0ad','center')
       r.text((draft.challenger==='attacker'?'▶ ':'　')+'我方 '+a,85,98,8,draft.challenger==='attacker'?COLORS.cyan:'#ddd0ad')
@@ -606,7 +634,7 @@ export class FieldBattleScene{
       r.text((draft.accept?'▶ ':'　')+'接受・一騎討',75,121,8,draft.accept?COLORS.cyan:'#ddd0ad')
     }
     r.text('方向鍵選擇　C 確認　B 返回',160,155,7,'#a99d82','center')
-    r.text('雙方回應由玩家演練・不啟動真實戰鬥',160,177,6,'#a99d82','center')
+    r.text(this.localDuelEnabled()?'接受後啟動 QA 單挑・不保存':'雙方回應由玩家演練・不啟動真實戰鬥',160,177,6,'#a99d82','center')
   }
 
   beginCloseSquadRehearsal(defenderPlan=null){
@@ -666,7 +694,9 @@ export class FieldBattleScene{
     return this.localDuelEnabled()&&this.app.store.pendingConflict===this.conflict&&
       this.runtime===this.conflict.runtime&&this.window==='contact'&&
       this.phase==='battle'&&this.runtime.phase==='battle'&&!this.runtime.ordersClosed&&!this.runtime.carryoverPending&&
-      this.closeSquads===session.frozen&&this.contactFormation?.speed===this.runtime.speed&&
+      (session.challenge
+        ?this.duelChallenge===session.challenge&&session.challenge.speed===this.runtime.speed
+        :this.closeSquads===session.frozen&&this.contactFormation?.speed===this.runtime.speed)&&
       this.contactPairs().some(pair=>pair.attackerName===session.pair.attackerName&&pair.defenderName===session.pair.defenderName)&&
       !!fieldDuelOutcomePreview(this.contactConflict(),session.pair,'retreat')
   }
@@ -683,8 +713,22 @@ export class FieldBattleScene{
     if(!this.localDuelEnabled()||this.localDuel||!pair||
       pair.attackerName!==this.contactPair?.attackerName||pair.defenderName!==this.contactPair?.defenderName||
       frozen.withdrawalDraft||Number.isInteger(frozen.outcomeReviewIndex))return false
-    const session={frozen,pair:{...pair},scene:null}
+    return this.launchLocalDuel({frozen,pair:{...pair},scene:null})
+  }
+
+  beginChallengeDuel(draft){
+    if(!this.localDuelEnabled()||this.localDuel||this.duelChallenge!==draft||
+      draft.phase!=='response'||!draft.accept||draft.qaOutcome)return false
+    // A challenge happens before formation choice. Use the already confirmed
+    // squad counts solely for an isolated withdrawal rehearsal, not MD geometry.
+    const frozen=initialCloseSquadPreview(this.conflict,this.runtime.formationPlan,draft.pair)
+    if(!frozen)return false
+    return this.launchLocalDuel({frozen,pair:{...draft.pair},challenge:draft,scene:null})
+  }
+
+  launchLocalDuel(session){
     if(!this.validLocalDuel(session))return false
+    const pair=session.pair
     const proxy={r:this.app.r,assets:this.app.assets,audio:this.app.audio,
       toggleHd:()=>this.app.toggleHd(),
       store:{pendingConflict:{qaFixture:true,qaFieldPair:{...pair},attacker:this.conflict.attacker,defender:this.conflict.defender}},
@@ -703,6 +747,13 @@ export class FieldBattleScene{
     if(!reason)return // B during weapon selection: restore the frozen contact.
     const outcome=fieldDuelOutcomePreview(this.contactConflict(),session.pair,reason)
     if(!outcome)return
+    if(session.challenge){
+      const exit=outcome.returnToUnitCombat
+        ?resumeCloseSquadAfterDuelWithdrawal(session.frozen,session.pair,outcome.side,true):null
+      if(exit===session.frozen)return
+      this.duelChallenge={...session.challenge,qaOutcome:outcome,qaExit:exit}
+      return
+    }
     if(outcome.returnToUnitCombat){
       const next=resumeCloseSquadAfterDuelWithdrawal(session.frozen,session.pair,outcome.side)
       if(next!==session.frozen){
@@ -716,6 +767,29 @@ export class FieldBattleScene{
     // Persuasion never resolves ownership or widens to an army outcome.
     this.closeSquads={...session.frozen,qaDuelReason:reason,
       outcomeReviewIndex:FIELD_DUEL_OUTCOME_REASONS.indexOf(reason)}
+  }
+
+  updateChallengeQaOutcome(button,draft){
+    if(!this.localDuelEnabled()||this.app.store.pendingConflict!==this.conflict||
+      this.runtime!==this.conflict.runtime||this.phase!=='battle'){
+      this.discardLocalDuel();return
+    }
+    const current=fieldDuelOutcomePreview(this.contactConflict(),draft.pair,draft.qaOutcome.reason)
+    if(!current||JSON.stringify(current)!==JSON.stringify(draft.qaOutcome)){
+      this.discardLocalDuel();return
+    }
+    if(button==='START'&&draft.qaExit&&!draft.qaExit.retreatComplete){
+      this.duelChallenge={...draft,qaExit:advanceCloseSquadPreview(draft.qaExit)}
+      this.app.audio.confirm();return
+    }
+    if(button==='B'){
+      if(!draft.qaExit||draft.qaExit.retreatComplete){
+        if(!this.recordQaOutcome(draft.pair,current))this.discardLocalDuel()
+      }else{
+        this.duelChallenge=null
+      }
+      this.app.audio.cancel()
+    }
   }
 
   updateCloseSquads(button){

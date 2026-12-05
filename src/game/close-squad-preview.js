@@ -78,14 +78,19 @@ export function setCloseEnemyOrder(state,order){
  // The manual-backed qualitative result returns to retreating unit combat.
  // No duel is simulated here, no morale number is inferred, and the other side
  // holds during this local exit rehearsal (not a claim about original AI).
-export function resumeCloseSquadAfterDuelWithdrawal(state,pair,side='attacker'){
-  const contact=state?.duelContact
-  if(!['attacker','defender'].includes(side)||!contact||state.qaDuelTerminal||state.retreatComplete||state.duelWithdrawal||!pair||
-    contact.attackerName!==pair.attackerName||contact.defenderName!==pair.defenderName||
+export function resumeCloseSquadAfterDuelWithdrawal(state,pair,side='attacker',preBattleQa=false){
+  if(!state||!pair||!['attacker','defender'].includes(side)||state.qaDuelTerminal||
+    state.retreatComplete||state.duelWithdrawal)return state
+  const contact=state.duelContact
+  // A completed pre-battle QA duel can withdraw before the first local
+  // movement step. Ordinary contact and manual retreat keep their delay.
+  if(preBattleQa){
+    if(state.status!=='engineering-preview'||state.ticks!==0||contact)return state
+  }else if(!contact||contact.attackerName!==pair.attackerName||contact.defenderName!==pair.defenderName||
     !closeRetreatAvailable({...state,duelContact:null}))return state
   const commander=state.actors.find(actor=>actor.type==='officer'&&!actor.exited)
-  if(!commander||commander.label!==contact.attackerName||
-    state.enemy?.officerName!==contact.defenderName)return state
+  if(!commander||commander.label!==pair.attackerName||
+    state.enemy?.officerName!==pair.defenderName)return state
   const outcome=duelOutcomeProjection(side==='attacker'?'retreat':'enemy-retreat')
   return {...state,duelContact:null,duelWithdrawal:outcome,withdrawalDraft:false,
     enemyOrder:'hold',squadContacts:[],actors:state.actors.map(actor=>{
@@ -125,7 +130,7 @@ export function advanceCloseSquadPreview(state){
     if(actor.exited)return actor
     let {x,y}=actor
     if(actor.order==='retreat'){
-      if(!closeRetreatAvailable(state))return actor
+      if(!state.duelWithdrawal&&!closeRetreatAvailable(state))return actor
       return y>=limits.y?{...actor,exited:true}:{...actor,y:y+1}
     }
     if(actor.order==='left')x--
