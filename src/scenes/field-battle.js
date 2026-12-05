@@ -75,6 +75,8 @@ export class FieldBattleScene{
     this.duelChallenge=null
     this.duelPrep=null
     this.localDuel=null
+    // Transient QA result ledger, never part of the strategic runtime/save.
+    this.qaContactResults=[]
     this.closeActorIndex=0
     this.closeOrderIndex=0
     this.scrollX=0
@@ -126,6 +128,13 @@ export class FieldBattleScene{
     if(!key)return
     const b=mdButton(key)
     if(b==='HD'){this.app.toggleHd();return}
+    // After a QA result, only further eligible contacts and map scrolling
+    // are supported; do not issue strategic orders against the raw roster.
+    if(this.localDuelEnabled()&&this.qaContactResults.length){
+      if(key==='p'||key==='P')return
+      if(!this.window&&b==='START'){this.openContactPreview();return}
+      if(!this.window&&!['UP','DOWN','LEFT','RIGHT'].includes(b))return
+    }
     // Never interpret Esc/B as a strategic battle cancellation. P is an
     // explicit save-and-return control because outcome rules remain blocked.
     if(key==='p'||key==='P'){
@@ -313,8 +322,40 @@ export class FieldBattleScene{
   }
 
   // Engineering preview only; derive pairs from the current validated roster/positions.
+  qaUnitAvailable(side,name){
+    return !this.localDuelEnabled()||!this.qaContactResults.some(result=>
+      result.side===side&&(result.armyOutcome!==null||result.officerName===name))
+  }
+
   contactPairs(){
-    return tacticalPreviewContactPairs(normalizeTacticalPreview(this.conflict,this.runtime.tacticalPreview))
+    const pairs=tacticalPreviewContactPairs(normalizeTacticalPreview(this.conflict,this.runtime.tacticalPreview))
+    return pairs.filter(pair=>this.qaUnitAvailable('attacker',pair.attackerName)&&
+      this.qaUnitAvailable('defender',pair.defenderName))
+  }
+
+  // Consume only a completed actual QA duel result, not a hypothetical review.
+  // The current pair must still be eligible and the campaign stays untouched.
+  completeQaContact(state){
+    if(!this.localDuelEnabled()||this.app.store.pendingConflict!==this.conflict||
+      this.runtime!==this.conflict.runtime||this.closeSquads!==state||!this.contactPair)return false
+    const reason=state.qaDuelTerminal?.reason??
+      (state.retreatComplete&&state.duelWithdrawal?state.qaDuelReason:null)
+    if(!reason)return false
+    const pair=this.contactPair
+    if(!this.contactPairs().some(p=>p.attackerName===pair.attackerName&&p.defenderName===pair.defenderName))return false
+    const outcome=fieldDuelOutcomePreview(this.conflict,pair,reason)
+    if(!outcome)return false
+    if(state.qaDuelTerminal){
+      if(!['death','captured'].includes(outcome.officerFate)||
+        outcome.officerName!==state.qaDuelTerminal.officerName||
+        outcome.role!==state.qaDuelTerminal.role)return false
+    }else if(!outcome.returnToUnitCombat||state.duelWithdrawal.side!==outcome.side)return false
+    this.qaContactResults=[...this.qaContactResults,Object.freeze({
+      ...outcome,pair:Object.freeze({...pair}),
+    })]
+    this.discardLocalDuel()
+    this.contactIndex=0
+    return true
   }
 
   openContactPreview(){
@@ -568,7 +609,10 @@ export class FieldBattleScene{
   updateCloseSquads(button){
     const state=this.closeSquads
     if(state.qaDuelTerminal){
-      if(button==='B'){this.closeSquads=null;this.closeTargetDraft=null;this.duelPrep=null;this.app.audio.cancel()}
+      if(button==='B'){
+        if(!this.completeQaContact(state)){this.closeSquads=null;this.closeTargetDraft=null;this.duelPrep=null}
+        this.app.audio.cancel()
+      }
       return
     }
     if(state.duelContact&&this.duelPrep){
@@ -609,7 +653,10 @@ export class FieldBattleScene{
       return
     }
     if(this.closeTargetDraft&&!state.duelContact){this.updateCloseTargetDraft(button);return}
-    if(button==='B'){this.closeSquads=null;this.closeTargetDraft=null;this.closeDefenseDraft=null;this.duelPrep=null;this.app.audio.cancel();return}
+    if(button==='B'){
+      if(!this.completeQaContact(state)){this.closeSquads=null;this.closeTargetDraft=null;this.closeDefenseDraft=null;this.duelPrep=null}
+      this.app.audio.cancel();return
+    }
     if(state.retreatComplete)return
     if(state.duelContact){
       if(button==='START'&&this.localDuelEnabled()){this.beginLocalDuel();return}
@@ -1202,8 +1249,10 @@ export class FieldBattleScene{
     r.line(0,109+offsetY,320,89+offsetY,'#514829',2,.65)
     const preview=this.runtime.tacticalPreview
     if(preview){
-      const contacts=new Set(tacticalPreviewContacts(preview)),index={attacker:0,defender:0}
+      const contacts=new Set(this.localDuelEnabled()&&this.qaContactResults.length
+        ?this.contactPairs().map(pair=>pair.attackerName):tacticalPreviewContacts(preview)),index={attacker:0,defender:0}
       for(const unit of preview.units){
+        if(!this.qaUnitAvailable(unit.side,unit.officerName))continue
         const own=unit.side==='attacker',x=unit.position.x+offsetX,y=unit.position.y+offsetY
         if(own&&unit.target)r.line(x,y,unit.target.x+offsetX,unit.target.y+offsetY,'#ead48e',.7,.6)
         drawBattleMapMarker(r,{x,y,color:own?(af?.color??'#587cc7'):(df?.color??'#b75f52'),label:(own?'我':'敵')+(++index[unit.side])})
@@ -1226,8 +1275,13 @@ export class FieldBattleScene{
         :(command?.label??'未下令')
     r.fillRect(0,190,320,34,'rgba(8,8,8,.88)')
     r.text(`目前命令：${orderLabel}`,12,196,6.5,'#e8dec4')
-    r.text('A 戰力　C 命令　方向鍵捲動畫面',308,196,6.2,'#d0c5ad','right')
-    const timingHint=this.runtime.carryoverPending
+    const qaResults=this.localDuelEnabled()?this.qaContactResults:[]
+    const endedArmy=qaResults.find(result=>result.armyOutcome!==null)
+    r.text(qaResults.length?'QA 結果 '+qaResults.length+'　方向鍵捲動畫面':'A 戰力　C 命令　方向鍵捲動畫面',308,196,6.2,'#d0c5ad','right')
+    const timingHint=qaResults.length
+      ?endedArmy?'QA '+(endedArmy.side==='attacker'?'我軍':'敵軍')+'已終止・假設總大將・不保存'
+        :this.contactPairs().length?'QA START 下一接戰・不保存':'QA 無可用接戰・不保存'
+      :this.runtime.carryoverPending
       ?'30日段落　START 暫定跨月　P 保存'
       :this.runtime.ordersClosed
         ?'START 手動換日（非原版計時）'
@@ -1307,7 +1361,7 @@ export class FieldBattleScene{
       r.text('A / B / C 關閉',160,126,6,'#8a806e','center')
     }
     if(this.pauseConfirm)this.drawPauseConfirm()
-    else r.text('P：保存並返回標題',160,217,5.5,'#c5b99c','center')
+    else r.text(this.localDuelEnabled()&&this.qaContactResults.length?'QA 戰果僅限本次會話':'P：保存並返回標題',160,217,5.5,'#c5b99c','center')
   }
 
   drawPauseConfirm(){

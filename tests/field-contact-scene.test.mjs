@@ -555,3 +555,67 @@ test('QA lethal strike ends the named local unit without changing other actors o
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
+
+test('QA terminal ledger removes only the defeated officer and permits a different contact',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  conflict.runtime.commanderPreview={attackerName:'A',defenderName:'B',status:'uncalibrated-preview',applied:false}
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('c')
+  const duel=scene.localDuel.scene
+  duel.px=duel.ex-30;duel.ehp=1
+  duelInput(scene,['x']);duelInput(scene,[],1000)
+  press('x')
+  assert.equal(scene.qaContactResults.length,0)
+  press('x')
+  assert.equal(scene.qaContactResults.length,1)
+  assert.equal(scene.qaContactResults[0].officerName,'C')
+  assert.equal(scene.qaContactResults[0].armyOutcome,null)
+  assert.equal(scene.qaUnitAvailable('defender','C'),false)
+  assert.equal(scene.qaUnitAvailable('defender','B'),true)
+  assert.deepEqual(scene.contactPairs(),[{attackerName:'A',defenderName:'B'}])
+  press('c');press('p')
+  assert.equal(scene.window,null)
+  assert.equal(scene.pauseConfirm,false)
+  press('Enter');press('c')
+  assert.equal(scene.contactPair.defenderName,'B')
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
+
+test('QA army defeat suppresses every opposing contact without inventing other officer deaths',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  conflict.runtime.commanderPreview={attackerName:'A',defenderName:'C',status:'uncalibrated-preview',applied:false}
+  const before=structuredClone(conflict)
+  press('Enter');press('c');press('c')
+  const duel=scene.localDuel.scene
+  duel.px=duel.ex-30;duel.ehp=1
+  duelInput(scene,['x']);duelInput(scene,[],1000)
+  press('x');press('x')
+  assert.equal(scene.qaContactResults.length,1)
+  assert.equal(scene.qaContactResults[0].armyOutcome,'defeated')
+  assert.equal(scene.qaContactResults[0].officerName,'C')
+  assert.equal(scene.qaUnitAvailable('defender','B'),false)
+  assert.equal(scene.qaUnitAvailable('attacker','A'),true)
+  assert.deepEqual(scene.contactPairs(),[])
+  press('Enter');press('c');press('p')
+  assert.equal(scene.window,null)
+  assert.equal(scene.pauseConfirm,false)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
+
+test('actual QA withdrawal removes a unit only after its exit, not on an early return or hypothetical exit',()=>{
+  for(const mode of ['actual','early','hypothetical']){
+    const {scene,conflict,press,saveCount}=frozenQaDuel()
+    const before=structuredClone(conflict)
+    if(mode==='hypothetical'){press('z');press('ArrowRight');press('c')}
+    else{press('Enter');press('c');press('c');duelInput(scene,['r']);duelInput(scene,[],1000)}
+    if(mode!=='early')for(let i=0;i<7;i++)press('Enter')
+    press('x')
+    assert.equal(scene.qaContactResults.length,mode==='actual'?1:0)
+    assert.equal(scene.contactPairs().length,mode==='actual'?1:2)
+    assert.equal(scene.qaUnitAvailable('defender','C'),mode!=='actual')
+    assert.deepEqual(conflict,before)
+    assert.equal(saveCount(),0)
+  }
+})
