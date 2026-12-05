@@ -665,7 +665,9 @@ export class FieldBattleScene{
   validLocalDuel(session){
     return this.localDuelEnabled()&&this.app.store.pendingConflict===this.conflict&&
       this.runtime===this.conflict.runtime&&this.window==='contact'&&
+      this.phase==='battle'&&this.runtime.phase==='battle'&&!this.runtime.ordersClosed&&!this.runtime.carryoverPending&&
       this.closeSquads===session.frozen&&this.contactFormation?.speed===this.runtime.speed&&
+      this.contactPairs().some(pair=>pair.attackerName===session.pair.attackerName&&pair.defenderName===session.pair.defenderName)&&
       !!fieldDuelOutcomePreview(this.contactConflict(),session.pair,'retreat')
   }
 

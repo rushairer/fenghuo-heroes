@@ -734,3 +734,63 @@ test('QA approach overlay fails closed when the underlying positions change',()=
   assert.deepEqual(conflict,before)
   assert.equal(saveCount(),0)
 })
+
+
+test('QA opposing surrender delivers the captured enemy to the field result ledger in both modes',()=>{
+  for(const auto of [false,true]){
+    const {scene,conflict,press,saveCount}=frozenQaDuel()
+    conflict.runtime.commanderPreview={attackerName:'A',defenderName:'C',status:'uncalibrated-preview',applied:false}
+    const before=structuredClone(conflict)
+    press('Enter');press('c');if(auto)press('ArrowDown');press('c')
+    const duel=scene.localDuel.scene
+    assert.equal(duel.autoMode,auto)
+    // Opening the player's menu takes precedence over a queued QA request.
+    duelInput(scene,['s','z'],16)
+    assert.equal(duel.commandOpen,true)
+    assert.equal(duel.result,null)
+    assert.equal(duel.requestEnemySurrender(),false)
+    press('x')
+    duelInput(scene,['S','r'],16)
+    assert.equal(duel.resultReason,'enemy-surrender')
+    assert.equal(duel.outcomeProjection.officerFate,'captured')
+    assert.equal(duel.requestEnemySurrender(),false)
+    duelInput(scene,[],1000);press('x')
+    assert.equal(scene.closeSquads.enemy.unavailable,'captured')
+    assert.equal(scene.closeSquads.qaDuelTerminal.armyOutcome,'officers-captured')
+    press('x')
+    assert.equal(scene.qaContactResults.length,1)
+    assert.equal(scene.qaContactResults[0].officerName,'C')
+    assert.equal(scene.qaContactResults[0].officerFate,'captured')
+    assert.deepEqual(scene.qaBattleSummary().ended,['defender'])
+    assert.deepEqual(conflict,before)
+    assert.equal(saveCount(),0)
+  }
+})
+
+test('QA opposing surrender is rejected outside an active isolated duel',()=>{
+  const {scene,press,saveCount}=frozenQaDuel()
+  press('Enter')
+  const duel=scene.localDuel.scene
+  assert.equal(duel.requestEnemySurrender(),false)
+  press('c')
+  assert.equal(duel.requestEnemySurrender(),false)
+  press('c')
+  duel.c.qaFixture=false
+  assert.equal(duel.requestEnemySurrender(),false)
+  duelInput(scene,['s'],0)
+  assert.equal(duel.result,null)
+  assert.equal(saveCount(),0)
+})
+
+test('closing field orders while a nested QA duel is running rejects its subsequent result',()=>{
+  const {scene,conflict,press,saveCount}=frozenQaDuel()
+  press('Enter');press('c');press('c')
+  conflict.runtime.ordersClosed=true
+  const before=structuredClone(conflict)
+  duelInput(scene,['s'],16)
+  assert.equal(scene.localDuel,null)
+  assert.equal(scene.closeSquads,null)
+  assert.equal(scene.qaContactResults.length,0)
+  assert.deepEqual(conflict,before)
+  assert.equal(saveCount(),0)
+})
