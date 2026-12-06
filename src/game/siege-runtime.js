@@ -1,6 +1,7 @@
 import { formationOfficerNames, normalizeFormationDraft, normalizeFormationPlan } from './battle-formation.js'
 import { OBSERVED_BATTLE_SEGMENT_DAYS } from './battle-time-parity.js'
-import { dailyFoodFor } from './march.js'
+import { battleArmyRationPlan, commitBattleDay } from './battle-rations.js'
+import { uniqueBattleArmy } from './battle-participants.js'
 
 import { validFieldMoveOrder, normalizeFieldMoveDraft } from './field-battle-move.js'
 
@@ -186,9 +187,8 @@ export function siegeRuntimeSnapshot(conflict){
 // tactical transfer exists. No position or deployed entity is synthesized.
 export function siegeHeadquartersProjection(store,conflict){
   if(conflict?.kind!=='siege')return null
-  const army=Array.isArray(store?.state?.armies)
-    ?store.state.armies.find(item=>item.id===conflict.armyId&&item.faction===conflict.attacker)
-    :null
+  const candidateArmy=uniqueBattleArmy(store?.state,conflict.armyId)
+  const army=candidateArmy?.faction===conflict.attacker?candidateArmy:null
   const amount=value=>Number.isSafeInteger(value)&&value>=0?value:null
   const candidate=conflict.runtime?.commanderPreview?.officerName
   const commanderName=formationOfficerNames(conflict).includes(candidate)?candidate:null
@@ -208,33 +208,10 @@ export function siegeHeadquartersProjection(store,conflict){
 // owner. Do not infer that defenders consume the entire city treasury/rice
 // stock, or that a city roster is the deployed defending force.
 export function siegeAttackerRationPlan(store,conflict){
-  if(!conflict||store?.pendingConflict!==conflict||conflict.kind!=='siege')return null
-  const armies=store.state?.armies
-  const count=value=>Number.isSafeInteger(value)&&value>=0
-  const validName=name=>typeof name==='string'&&name.length>0&&name.trim()===name
-  const names=conflict.attackerOfficers
-  if(!Array.isArray(armies)||!validName(conflict.armyId)||!validName(conflict.attacker)||
-    !validName(conflict.defender)||conflict.attacker===conflict.defender||
-    !validName(conflict.target)||!validName(conflict.from)||
-    !Array.isArray(names)||!names.length||!names.every(validName)||
-    new Set(names).size!==names.length)return null
-  const target=store.state?.cities?.[conflict.target]
-  if(!target||target.owner!==conflict.defender)return null
-  const matches=armies.filter(army=>army?.id===conflict.armyId)
-  if(matches.length!==1)return null
-  const army=matches[0]
-  if(army.faction!==conflict.attacker||army.status!=='besieging'||army.from!==conflict.from||
-    !count(army.food)||!count(army.troops)||army.troops!==conflict.attackerTroops||
-    army.officerCount!==names.length||!Array.isArray(army.officerNames)||
-    army.officerNames.length!==names.length||new Set(army.officerNames).size!==names.length||
-    !names.every(name=>army.officerNames.includes(name))||!count(army.starvingDaysTotal))return null
-  if(armies.some(other=>other!==army&&Array.isArray(other?.officerNames)&&
-    other.officerNames.some(name=>names.includes(name))))return null
-  const ration=dailyFoodFor(army.troops,army.officerCount)
-  const consumed=Math.min(army.food,ration),starving=consumed<ration
-  const starvingDaysTotal=army.starvingDaysTotal+(starving?1:0)
-  if(!count(ration)||!count(starvingDaysTotal))return null
-  return {army,ration,consumed,starving,starvingDaysTotal}
+  const plan=conflict?.kind==='siege'?battleArmyRationPlan(store,conflict):null
+  if(!plan)return null
+  const {side,...entry}=plan[0]
+  return entry
 }
 
 // Close one explicit preview day and debit the actual attacking army in a
@@ -242,23 +219,8 @@ export function siegeAttackerRationPlan(store,conflict){
 // without a debit; the defending city's stock is never touched.
 export function advanceSiegeDayForStore(store,conflict=store?.pendingConflict){
   if(!conflict||store?.pendingConflict!==conflict)throw new Error('攻城資料已變更。')
-  const previous=conflict.runtime,state=store.state,oldArmies=state?.armies
   const plan=siegeAttackerRationPlan(store,conflict)
-  try{
-    const day=advanceSiegeOrderDay(conflict)
-    if(plan){
-      const {army,ration,consumed,starving,starvingDaysTotal}=plan
-      state.armies=oldArmies.map(item=>item===army?{...army,
-        food:army.food-consumed,dailyFood:ration,starving,starvingDaysTotal,
-        lastTurnFoodConsumed:consumed,lastTurnStarvingDays:starving?1:0}:item)
-    }
-    store.save()
-    return Object.freeze({day,carryoverPending:conflict.runtime.carryoverPending,
-      ration:plan?Object.freeze({ration:plan.ration,consumed:plan.consumed,starving:plan.starving}):null})
-  }catch(error){
-    if(previous===undefined)delete conflict.runtime
-    else conflict.runtime=previous
-    if(plan)state.armies=oldArmies
-    throw error
-  }
+  const day=commitBattleDay(store,conflict,plan?[plan]:null,advanceSiegeOrderDay)
+  return Object.freeze({day,carryoverPending:conflict.runtime.carryoverPending,
+    ration:plan?Object.freeze({ration:plan.ration,consumed:plan.consumed,starving:plan.starving}):null})
 }
