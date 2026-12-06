@@ -137,3 +137,59 @@ test('rejected battle initiation cannot initialize missing army state',()=>{
   assert.equal(store.pendingConflict,null)
   assert.equal(storage.getItem(SAVE_KEY),raw)
 })
+
+
+test('ambiguous army identity cannot enter either battle even if the first matching army is valid',()=>{
+  for(const kind of ['field','siege']){
+    const {store,storage,attacker,enemy}=fieldCampaign()
+    const target=cityWorldPoint(store.mapProfile.cityById.xinye)
+    if(kind==='siege'){attacker.x=target.x-8;attacker.y=target.y}
+    const duplicate=kind==='field'?enemy:attacker
+    store.state.armies.push({...duplicate,faction:'sun'})
+    const before=structuredClone(store.state),raw=storage.getItem(SAVE_KEY)
+    assert.throws(()=>kind==='field'
+      ?beginFieldBattleFromArmies(store,attacker.id,enemy.id)
+      :beginSiegeFromArmy(store,attacker.id,'xinye'),/無可攻擊/)
+    assert.deepEqual(store.state,before)
+    assert.equal(store.pendingConflict,null)
+    assert.equal(storage.getItem(SAVE_KEY),raw)
+  }
+})
+
+test('field exit requires both original participants; stale or duplicate identity cannot clear the encounter',()=>{
+  for(const corrupt of [
+    ({store,enemy})=>{store.state.armies.push({...enemy})},
+    ({store,enemy})=>{store.state.armies=store.state.armies.filter(a=>a!==enemy)},
+    ({enemy})=>{enemy.faction='sun'},
+    ({enemy})=>{enemy.status='waiting'},
+  ]){
+    const h=fieldCampaign(),{store,storage,attacker,enemy}=h
+    const conflict=beginFieldBattleFromArmies(store,attacker.id,enemy.id)
+    corrupt(h)
+    const before=structuredClone(store.state),raw=storage.getItem(SAVE_KEY)
+    assert.equal(cancelFieldBattleFromArmies(store),false)
+    assert.equal(store.pendingConflict,conflict)
+    assert.deepEqual(store.state,before)
+    assert.equal(storage.getItem(SAVE_KEY),raw)
+  }
+})
+
+test('siege exit rejects changed target owner, missing army or ambiguous army instead of clearing combat',()=>{
+  for(const corrupt of [
+    ({store})=>{store.state.cities.xinye.owner='sun'},
+    ({store,attacker})=>{store.state.armies=store.state.armies.filter(a=>a!==attacker)},
+    ({store,attacker})=>{store.state.armies.push({...attacker})},
+    ({attacker})=>{attacker.status='waiting'},
+  ]){
+    const h=campaign(),{store,storage,attacker}=h
+    const target=cityWorldPoint(store.mapProfile.cityById.xinye)
+    attacker.x=target.x-8;attacker.y=target.y
+    const conflict=beginSiegeFromArmy(store,attacker.id,'xinye')
+    corrupt(h)
+    const before=structuredClone(store.state),raw=storage.getItem(SAVE_KEY)
+    assert.equal(cancelSiegeFromArmy(store),false)
+    assert.equal(store.pendingConflict,conflict)
+    assert.deepEqual(store.state,before)
+    assert.equal(storage.getItem(SAVE_KEY),raw)
+  }
+})

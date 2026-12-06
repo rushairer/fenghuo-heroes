@@ -2,6 +2,7 @@ import { WORLD_H, WORLD_W, cityWorldPoint } from './world.js'
 import { MARCH_RUNTIME_PROJECTION } from './march-runtime-projection.js'
 import { openingOfficerListForCity } from './officer-roster.js'
 import { nextArmyIdentity } from './army-identity.js'
+import { battleParticipants, uniqueBattleArmy } from './battle-participants.js'
 import { cityTroopBreakdown, marchAssignedTroopRows, validOfficerTroopAllocations, withoutKnownZeroTroops } from './city-troop-breakdown.js'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
@@ -747,10 +748,9 @@ export function beginSiegeFromArmy(store, armyId, targetCityId) {
   store.assertState()
   if(store.pendingConflict)throw new Error('已有尚未結束的戰鬥。')
   if(store.mode!=='march')throw new Error('只有行軍月可以發動攻城。')
-  const armies=Array.isArray(store.state.armies)?store.state.armies:[]
-  const army = armies.find((item) => item.id === armyId && item.faction === store.humanFaction)
-  const target = store.state.cities[targetCityId]
-  if (!army || !target || target.owner === army.faction) throw new Error('目前無可攻擊的敵城。')
+  const army=uniqueBattleArmy(store.state,armyId)
+  const target=Object.hasOwn(store.state.cities,targetCityId)?store.state.cities[targetCityId]:null
+  if(!army||army.faction!==store.humanFaction||!target||target.owner===army.faction)throw new Error('目前無可攻擊的敵城。')
   if(army.status==='engaged'||army.status==='besieging'){
     throw new Error('已進入戰鬥的部隊不可重複發動攻城。')
   }
@@ -782,9 +782,11 @@ export function beginSiegeFromArmy(store, armyId, targetCityId) {
 export function cancelSiegeFromArmy(store) {
   const conflict = store.pendingConflict
   if (!conflict || conflict.kind !== 'siege') return false
-  const army = readArmies(store).find((item) => item.id === conflict.armyId)
-  return commitCombatTransition(store,army?[army]:[],()=>{
-    if(army)army.status=conflict.previousArmyStatus??'waiting'
+  const participants=battleParticipants(store.state,conflict)
+  if(!participants||participants.attacker.status!=='besieging')return false
+  const army=participants.attacker
+  return commitCombatTransition(store,[army],()=>{
+    army.status=conflict.previousArmyStatus??'waiting'
     store.pendingConflict=null
     store.addLog(`${store.mapProfile?.cityById?.[conflict.target]?.name??conflict.target}中止攻城。`)
     return true
@@ -796,10 +798,10 @@ export function beginFieldBattleFromArmies(store, attackerArmyId, defenderArmyId
   store.assertState()
   if(store.pendingConflict)throw new Error('已有尚未結束的戰鬥。')
   if(store.mode!=='march')throw new Error('只有行軍月可以發動部隊戰。')
-  const armies=Array.isArray(store.state.armies)?store.state.armies:[]
-  const attacker=armies.find((item)=>item.id===attackerArmyId&&item.faction===store.humanFaction)
-  const defender=armies.find((item)=>item.id===defenderArmyId&&item.faction!==store.humanFaction)
-  if(!attacker||!defender)throw new Error('目前無可攻擊的敵行軍部隊。')
+  const attacker=uniqueBattleArmy(store.state,attackerArmyId)
+  const defender=uniqueBattleArmy(store.state,defenderArmyId)
+  if(!attacker||!defender||attacker.faction!==store.humanFaction||
+    defender.faction===store.humanFaction)throw new Error('目前無可攻擊的敵行軍部隊。')
   if([attacker,defender].some((army)=>army.status==='engaged'||army.status==='besieging')){
     throw new Error('戰鬥中的部隊不可重複發動攻擊。')
   }
@@ -836,9 +838,10 @@ export function beginFieldBattleFromArmies(store, attackerArmyId, defenderArmyId
 export function cancelFieldBattleFromArmies(store) {
   const conflict=store.pendingConflict
   if(!conflict||conflict.kind!=='field')return false
+  const resolved=battleParticipants(store.state,conflict)
+  if(!resolved||resolved.attacker.status!=='engaged'||resolved.defender.status!=='engaged')return false
   const statuses=conflict.previousArmyStatuses??{}
-  const participants=readArmies(store).filter((army)=>
-    army.id===conflict.attackerArmyId||army.id===conflict.defenderArmyId)
+  const participants=[resolved.attacker,resolved.defender]
   return commitCombatTransition(store,participants,()=>{
     for(const army of participants)army.status=statuses[army.id]??'waiting'
     store.pendingConflict=null

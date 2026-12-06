@@ -8,6 +8,7 @@ import { openingOfficerListForCity } from './officer-roster.js'
 import { inspectionActionDraftStatus, inspectionActionDraftSummary } from './inspection-action-draft.js'
 import { executeMarchTurn } from './march.js'
 import { battleCarryoverReady, resumeBattleSegment } from './battle-carryover.js'
+import { battleParticipants } from './battle-participants.js'
 import { advanceTransportWindow } from './transport-runtime.js'
 import { assertSavedGameState } from './save-validation.js'
 import { WORLD_H, WORLD_W, cityWorldPoint } from './world.js'
@@ -16,23 +17,7 @@ const SAVE_KEY = 'fenghuo-heroes.cleanroom.v4'
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 
 function sanitizePendingConflict(conflict,state){
-  if(!conflict||typeof conflict!=='object')return null
-  const armies=Array.isArray(state?.armies)?state.armies:[]
-  if(conflict.kind==='field'){
-    const attacker=armies.find((army)=>army.id===conflict.attackerArmyId)
-    const defender=armies.find((army)=>army.id===conflict.defenderArmyId)
-    return attacker&&defender&&attacker.id!==defender.id&&
-      attacker.faction===conflict.attacker&&
-      defender.faction===conflict.defender&&
-      attacker.faction!==defender.faction?conflict:null
-  }
-  if(conflict.kind==='siege'){
-    const army=armies.find((item)=>item.id===conflict.armyId)
-    const target=state?.cities?.[conflict.target]
-    return army&&target&&army.faction===conflict.attacker&&
-      target.owner===conflict.defender&&target.owner!==army.faction?conflict:null
-  }
-  return null
+  return battleParticipants(state,conflict)?conflict:null
 }
 
 function recoverOrphanedBattleArmyStatuses(state,pendingConflict){
